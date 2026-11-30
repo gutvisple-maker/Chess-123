@@ -68,18 +68,6 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
 .radio input{accent-color:var(--accent);width:16px;height:16px;cursor:pointer}
 .radio.on{background:var(--panel);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line)}
 .spawn-hint{font-size:12px;color:var(--muted);text-align:center;padding-bottom:6px}
-.spawn-pager{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 8px}
-.spawn-pager-btn{width:34px;height:34px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--txt);font-size:18px;cursor:pointer;transition:all .15s}
-.spawn-pager-btn:hover{filter:brightness(1.1)}
-.spawn-pager-label{font-size:13px;font-weight:700;color:var(--muted);min-width:44px;text-align:center}
-.spawn-page{display:none}
-.spawn-page.on{display:block}
-.spawn-section-title{font-size:11px;color:var(--muted);font-weight:700;margin:6px 0 4px;text-transform:uppercase;letter-spacing:.4px}
-.spawn-grid.mini{grid-template-columns:repeat(1,1fr)}
-.bot-level-row{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
-.bot-level-btn{aspect-ratio:1;background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--txt);font-weight:700;font-size:11px;cursor:pointer;transition:all .15s;padding:2px}
-.bot-level-btn.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
-.bot-hint{font-size:11px;color:var(--muted);text-align:center;margin-top:6px}
 .selected{box-shadow:inset 0 0 0 4px rgba(243,235,76,.9)}
 .move-dot{width:22%;height:22%;background:rgba(0,0,0,.25);border-radius:50%;position:absolute;pointer-events:none}
 .square.move-cap::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 6px rgba(0,0,0,.3);pointer-events:none}
@@ -173,21 +161,8 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
 <button class="spawn-close" id="spawnClose">✕</button>
 </div>
 <div class="spawn-mode-line" id="spawnModeLine"></div>
-<div class="spawn-pager" id="spawnPager">
-<button class="spawn-pager-btn" id="spawnPagePrev">‹</button>
-<span class="spawn-pager-label" id="spawnPageLabel">1 / 2</span>
-<button class="spawn-pager-btn" id="spawnPageNext">›</button>
-</div>
-<div class="spawn-page on" id="spawnPageFigures">
 <div class="spawn-hint">Выберите фигуру — затем коснитесь клетки на доске</div>
 <div class="spawn-grid" id="spawnGrid"></div>
-</div>
-<div class="spawn-page" id="spawnPageBots">
-<div class="spawn-hint">🤖 Поставьте бота на своего короля или короля противника — эта сторона начнёт играть сама</div>
-<div class="spawn-section-title">Уровень бота</div>
-<div class="bot-level-row" id="botLevelRow"></div>
-<div class="bot-hint" id="botHint"></div>
-</div>
 </div>
 </div>
 </div>
@@ -270,7 +245,7 @@ function isSquareAttacked(index,color,tb){for(let i=0;i<64;i++){if(tb[i]&&tb[i][
 function isKingInCheck(color,tb=board){const ki=[];for(let i=0;i<64;i++)if(tb[i]===color+'K')ki.push(i);if(!ki.length)return false;for(const k of ki)for(let i=0;i<64;i++){if(tb[i]&&tb[i][0]!==color&&getRawMoves(i,tb,true,true).includes(k))return true}return false}
 function getValidMoves(index){const rm=getRawMoves(index),vm=[],p=board[index];if(!p)return[];const col=p[0],oppK=col==='w'?'bK':'wK';for(const mv of rm){if(board[mv]===oppK)continue;const tb=[...board];tb[mv]=p;tb[index]=null;if((p==='wP'||p==='wCPAWN')&&Math.floor(mv/8)===0)tb[mv]='wQ';if((p==='bP'||p==='bCPAWN')&&Math.floor(mv/8)===7)tb[mv]='bQ';if(p.slice(1)==='K'&&Math.abs(mv%8-index%8)===2){const br=Math.floor(index/8);if(mv%8===6){tb[br*8+5]=tb[br*8+7];tb[br*8+7]=null}else if(mv%8===2){tb[br*8+3]=tb[br*8+0];tb[br*8+0]=null}}if(!isKingInCheck(col,tb))vm.push(mv)}return vm}
 function detectAISide(){for(let i=0;i<64;i++){if(board[i]==='wCBRAIN'||board[i]==='bCBRAIN')return board[i][0]}return null}
-function buildFEN(){const pm={'wP':'P','wR':'R','wN':'N','wB':'B','wQ':'Q','wK':'K','bP':'p','bR':'r','bN':'n','bB':'b','bQ':'q','bK':'k'};let hasWK=false,hasBK=false,hasWB=false,hasBB=false;for(let i=0;i<64;i++){if(board[i]==='wK')hasWK=true;if(board[i]==='bK')hasBK=true;if(board[i]==='wCBRAIN')hasWB=true;if(board[i]==='bCBRAIN')hasBB=true}if((!hasWK&&!hasWB)||(!hasBK&&!hasBB))return null;let fen='';for(let r=0;r<8;r++){let empty=0,row='';for(let c=0;c<8;c++){const p=board[r*8+c];let f=pm[p];if(p==='wCBRAIN')f=hasWK?null:'K';if(p==='bCBRAIN')f=hasBK?null:'k';if(!f){empty++}else{if(empty){row+=empty;empty=0}row+=f}}if(empty)row+=empty;fen+=row+(r<7?'/':'')}let cast='';if(castlingRights.wK)cast+='K';if(castlingRights.wQ)cast+='Q';if(castlingRights.bK)cast+='k';if(castlingRights.bQ)cast+='q';if(!cast)cast='-';let ep='-';if(enPassantTarget!=null)ep='abcdefgh'[enPassantTarget%8]+(8-Math.floor(enPassantTarget/8));return fen+' '+(currentTurn==='w'?'w':'b')+' '+cast+' '+ep+' 0 1'}
+function buildFEN(){const pm={'wP':'P','wR':'R','wN':'N','wB':'B','wQ':'Q','wK':'K','bP':'p','bR':'r','bN':'n','bB':'b','bQ':'q','bK':'k'};let hasWK=false,hasBK=false,hasWB=false,hasBB=false;for(let i=0;i<64;i++){if(board[i]==='wK')hasWK=true;if(board[i]==='bK')hasBK=true;if(board[i]==='wCBRAIN')hasWB=true;if(board[i]==='bCBRAIN')hasBB=true}if((!hasWK&&!hasWB)||(!hasBK&&!hasBB))return null;let fen='';for(let r=0;r<8;r++){let empty=0,row='';for(let c=0;c<8;c++){const p=board[r*8+c];let f=pm[p];if(p==='wCBRAIN')f=(hasWK?'':'' )&&null;if(p==='wCBRAIN')f=hasWK?null:'K';if(p==='bCBRAIN')f=hasBK?null:'k';if(!f){empty++}else{if(empty){row+=empty;empty=0}row+=f}}if(empty)row+=empty;fen+=row+(r<7?'/':'')}let cast='';if(castlingRights.wK)cast+='K';if(castlingRights.wQ)cast+='Q';if(castlingRights.bK)cast+='k';if(castlingRights.bQ)cast+='q';if(!cast)cast='-';let ep='-';if(enPassantTarget!=null)ep='abcdefgh'[enPassantTarget%8]+(8-Math.floor(enPassantTarget/8));return fen+' '+(currentTurn==='w'?'w':'b')+' '+cast+' '+ep+' 0 1'}
 const SF_ELO={1:100,2:400,3:1200,4:2200,5:3000};
 function initStockfish(){try{const url=new URL('stockfish-19-lite-single.js',location.href).href;sfWorker=new Worker(url);sfWorker.onmessage=e=>{const t=''+(e.data||'')+' ';if(/uciok/.test(t)){sfReady=true;sfWorker.postMessage('isready')}else if(/readyok/.test(t)){sfReady=true}const m=t.match(/bestmove\s+(\S+)/);if(m&&m[1]&&m[1]!=='(none)'){if(sfPending){const c=sfPending;sfPending=null;c(m[1])}}};sfWorker.postMessage('uci')}catch(e){sfReady=false}}
 function setSFLevel(lv){try{if(sfWorker){sfWorker.postMessage('setoption name UCI_LimitStrength value true');sfWorker.postMessage('setoption name UCI_Elo value '+(SF_ELO[lv]||1200))}}catch(e){}}
@@ -358,33 +333,13 @@ const SF_LABEL={1:'1 (100)',2:'2 (400)',3:'3 (1200)',4:'4 (2200)',5:'5 (3000)'};
 function updateBotButton(){if(btnBotLv)btnBotLv.textContent='🤖 Уровень: '+SF_LABEL[botLevel]}
 function updateSideButton(){btnSide.textContent=myColor==='w'?'🔄 Сторона: Белые':'🔄 Сторона: Чёрные'}
 updateSideButton();
-let spawnPage=1;
-function updateSpawnPager(){
-  const figs=document.getElementById('spawnPageFigures'),bots=document.getElementById('spawnPageBots');
-  if(figs)figs.classList.toggle('on',spawnPage===1);
-  if(bots)bots.classList.toggle('on',spawnPage===2);
-  const lbl=document.getElementById('spawnPageLabel');
-  if(lbl)lbl.textContent=spawnPage+' / 2';
-  const prev=document.getElementById('spawnPagePrev'),next=document.getElementById('spawnPageNext');
-  if(prev)prev.style.visibility=spawnPage===1?'hidden':'visible';
-  if(next)next.style.visibility=spawnPage===2?'hidden':'visible';
-}
-function setSpawnPage(p){
-  spawnPage=Math.min(2,Math.max(1,p||1));
-  updateSpawnPager();
-}
 function buildSpawnPanel(){
 const grid=document.getElementById('spawnGrid');
 grid.innerHTML='';
 spawnModeLine.innerHTML='';
 [['w','⚪ Белые'],['b','⚫ Чёрные']].forEach(([val,label])=>{const lab=document.createElement('label');lab.className='radio'+(spawnColor===val?' on':'');lab.innerHTML=`<input type="radio" name="spawnColor" value="${val}" ${spawnColor===val?'checked':''}>${label}`;lab.querySelector('input').onchange=()=>{spawnColor=val;spawnMode=null;deleteMode=false;btnDel.classList.remove('active');document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));buildSpawnPanel();render();setTechMsg(spawnColor==='w'?'Спавн: белые':'Спавн: чёрные')};spawnModeLine.appendChild(lab)});
 spawnTypes.forEach(([type,label])=>{const btn=document.createElement('div');btn.className='spawn-btn';btn.dataset.type=type;const key=spawnColor+type;if(croppedImages[key]){const img=document.createElement('img');img.src=croppedImages[key];btn.appendChild(img)}else{btn.textContent=label;btn.style.color=spawnColor==='w'?'#fff':'#ddd'}btn.onclick=()=>selectSpawn(key);grid.appendChild(btn)});
-const lvlRow=document.getElementById('botLevelRow');
-lvlRow.innerHTML='';
-[1,2,3,4,5].forEach(lv=>{const b=document.createElement('button');b.className='bot-level-btn'+(botLevel===lv?' on':'');b.textContent=lv+'\n'+SF_LABEL[lv];b.onclick=()=>{botLevel=lv;updateBotButton();setSFLevel(botLevel);if(isHost)buildSpawnPanel();setTechMsg('🤖 Уровень: '+SF_LABEL[botLevel]);if(scheduleAI&&aiSide&&aiSide===currentTurn)scheduleAI()};lvlRow.appendChild(b)});
-const hintEl=document.getElementById('botHint');
-if(hintEl)hintEl.textContent='Уровень бота: '+SF_LABEL[botLevel];
-if(spawnMode){const pg=spawnMode.slice(1)==='CBRAIN'?2:1;setSpawnPage(pg);const el=grid.querySelector(`.spawn-btn[data-type="${spawnMode.slice(1)}"]`);if(el)el.classList.add('active')}
+if(spawnMode){const type=spawnMode.slice(1);const el=document.querySelector(`.spawn-btn[data-type="${type}"]`);if(el)el.classList.add('active')}
 }
 function openSpawn(){if(!isHost)return;buildSpawnPanel();spawnScreen.classList.add('visible')}
 function closeSpawn(){spawnScreen.classList.remove('visible')}
@@ -395,9 +350,6 @@ function showModal(text,cb){modalText.textContent=text;modalCallback=cb;modalOve
 function hideModal(){modalOverlay.classList.remove('visible');modalCallback=null}
 modalCancel.onclick=hideModal;
 modalOk.onclick=()=>{if(modalCallback)modalCallback();hideModal()};
-document.getElementById('spawnPagePrev').onclick=()=>setSpawnPage(spawnPage-1);
-document.getElementById('spawnPageNext').onclick=()=>setSpawnPage(spawnPage+1);
-updateSpawnPager();
 if(isHost){btnDel.style.display='block';btnSide.style.display='block';btnReset.style.display='block';btnUndo.style.display='block';btnSpawn.style.display='flex';botRow.style.display='flex';btnBotLv.style.display='block';updateBotButton();btnBotLv.onclick=()=>{botLevel=botLevel>=5?1:botLevel+1;updateBotButton();setSFLevel(botLevel);setTechMsg('🤖 Уровень: '+SF_LABEL[botLevel]);if(scheduleAI&&aiSide&&aiSide===currentTurn)scheduleAI()};initStockfish();setSFLevel(botLevel);btnSpawn.onclick=openSpawn;spawnClose.onclick=closeSpawn;spawnScrim.onclick=closeSpawn;btnUndo.onclick=undoMove;btnDel.onclick=()=>{deleteMode=!deleteMode;spawnMode=null;document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));btnDel.classList.toggle('active',deleteMode);setTechMsg(deleteMode?'Режим удаления':'Выключено');if(deleteMode)selected=null;render()};btnSide.onclick=()=>{myColor=myColor==='w'?'b':'w';hostColor=myColor;selected=null;updateSideButton();updateBoardOrientation();setTechMsg(`Теперь вы за ${myColor==='w'?'белых':'чёрных'}`);syncToFirebase();render()};btnReset.onclick=()=>showModal('Сбросить игру?',()=>{startBoard();blocked.clear();selected=null;currentTurn='w';gameOver=false;deleteMode=false;spawnMode=null;btnDel.classList.remove('active');document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));try{chatRef.remove()}catch(e){}lastMsgCount=0;unreadCount=0;chatBadge.style.display='none';renderChatEmpty();syncToFirebase();render();updateStatus();updateMovesList();setTechMsg('Игра сброшена')})}
 function updateMovesList(){const movesListEl=document.getElementById('movesList');if(!moveHistory||moveHistory.length===0){movesListEl.innerHTML='<div class="empty-hint">Пока нет ходов</div>';return}movesListEl.innerHTML='';for(let i=0;i<moveHistory.length;i+=2){const moveNum=Math.floor(i/2)+1;const whiteMove=moveHistory[i]||'';const blackMove=moveHistory[i+1]||'';const entry=document.createElement('div');entry.className='move-entry';entry.innerHTML=`<span class="move-num">${moveNum}.</span><span class="move-white">${whiteMove}</span><span class="move-black">${blackMove}</span>`;if(i+1===moveHistory.length)entry.classList.add('hl');movesListEl.appendChild(entry)}movesListEl.scrollTop=movesListEl.scrollHeight}
 updateBoardOrientation();
