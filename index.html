@@ -50,6 +50,23 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
 .spawn-btn:hover{border-color:var(--muted)}
 .spawn-btn.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .spawn-btn img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.spawn-launch{width:auto;height:40px;padding:0 16px;background:var(--blue);color:#fff;border:none;border-radius:20px;cursor:pointer;font-weight:700;font-size:13px;flex:none;display:flex;align-items:center;gap:6px;transition:all .2s}
+.spawn-launch:hover{filter:brightness(1.1)}
+.spawn-launch:active{transform:scale(.95)}
+.spawn-screen{display:none;position:fixed;left:0;right:0;top:0;bottom:0;z-index:1500;align-items:flex-end;justify-content:center}
+.spawn-screen.visible{display:flex}
+.spawn-scrim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.spawn-sheet{position:relative;width:100%;max-width:600px;background:var(--panel);border:1px solid var(--line);border-radius:16px 16px 0 0;padding:10px 12px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.5);animation:slideUp .25s ease}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.spawn-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.spawn-title{font-size:15px;font-weight:700}
+.spawn-close{background:var(--panel2);border:1px solid var(--line);color:var(--txt);font-size:16px;width:34px;height:34px;border-radius:50%;cursor:pointer;flex:none}
+.spawn-close:hover{filter:brightness(1.1)}
+.spawn-mode-line{display:flex;gap:8px;margin-bottom:8px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px}
+.radio{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:7px;border-radius:6px;cursor:pointer;font-weight:700;font-size:14px;color:var(--muted);transition:all .15s}
+.radio input{accent-color:var(--accent);width:16px;height:16px;cursor:pointer}
+.radio.on{background:var(--panel);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line)}
+.spawn-hint{font-size:12px;color:var(--muted);text-align:center;padding-bottom:6px}
 .selected{box-shadow:inset 0 0 0 4px rgba(243,235,76,.9)}
 .move-dot{width:22%;height:22%;background:rgba(0,0,0,.25);border-radius:50%;position:absolute;pointer-events:none}
 .square.move-cap::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 6px rgba(0,0,0,.3);pointer-events:none}
@@ -105,13 +122,18 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
   .spawn-color-btn{padding:5px;font-size:12px;margin-bottom:3px}
   .spawn-grid{grid-template-columns:repeat(6,1fr);gap:3px}
   .spawn-btn{font-size:17px;padding:1px}
-  #board{width:min(100%, calc(100dvh - 318px));height:auto;aspect-ratio:1}
+  .spawn-launch{height:34px;font-size:12px;padding:0 12px}
+  .spawn-sheet{padding:6px 6px calc(10px + env(safe-area-inset-bottom))}
+  .radio{font-size:13px;padding:5px}
+  #board{width:min(100%, calc(100dvh - 200px));height:auto;aspect-ratio:1}
 }
 </style>
 </head>
 <body>
 <div class="board-container">
 <div class="board-top">
+<button id="btnSpawn" class="spawn-launch" style="display:none">🛠 Фигуры</button>
+<div style="flex:1"></div>
 <div class="chat-toggle" id="chatToggle"><span class="chat-badge" id="chatBadge">0</span>‹</div>
 </div>
 <div id="board"></div>
@@ -127,9 +149,17 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
 <button id="btnReset" class="btn-reset" style="display:none">🔄 Рестарт</button>
 <button id="btnUndo" class="btn-undo" style="display:none">↩ Отмена</button>
 </div>
-<div id="spawnPanel" class="spawn-panel">
-<button id="spawnColorBtn" class="spawn-color-btn">⚪ Белые</button>
+<div id="spawnScreen" class="spawn-screen">
+<div class="spawn-scrim" id="spawnScrim"></div>
+<div class="spawn-sheet">
+<div class="spawn-header">
+<span class="spawn-title">🛠 Расстановка фигур</span>
+<button class="spawn-close" id="spawnClose">✕</button>
+</div>
+<div class="spawn-mode-line" id="spawnModeLine"></div>
+<div class="spawn-hint">Выберите фигуру — затем коснитесь клетки на доске</div>
 <div class="spawn-grid" id="spawnGrid"></div>
+</div>
 </div>
 </div>
 <div id="chatPanel" class="chat-panel">
@@ -281,18 +311,27 @@ document.getElementById('chatInput').addEventListener('keypress',e=>{if(e.key===
 const chatPanel=document.getElementById('chatPanel'),chatToggle=document.getElementById('chatToggle');
 chatToggle.onclick=()=>{chatOpen=!chatOpen;chatPanel.classList.toggle('open',chatOpen);if(chatOpen){unreadCount=0;chatBadge.style.display='none';setTimeout(()=>document.getElementById('chatInput').focus(),300)}};
 document.getElementById('chatClose').onclick=()=>{chatOpen=false;chatPanel.classList.remove('open')};
-const btnDel=document.getElementById('btnDel'),btnSide=document.getElementById('btnSide'),btnReset=document.getElementById('btnReset'),spawnPanel=document.getElementById('spawnPanel'),spawnColorBtn=document.getElementById('spawnColorBtn');
+const btnDel=document.getElementById('btnDel'),btnSide=document.getElementById('btnSide'),btnReset=document.getElementById('btnReset'),btnUndo=document.getElementById('btnUndo'),btnSpawn=document.getElementById('btnSpawn'),spawnScreen=document.getElementById('spawnScreen'),spawnClose=document.getElementById('spawnClose'),spawnScrim=document.getElementById('spawnScrim'),spawnModeLine=document.getElementById('spawnModeLine');
 function updateSideButton(){btnSide.textContent=myColor==='w'?'🔄 Сторона: Белые':'🔄 Сторона: Чёрные'}
 updateSideButton();
-function buildSpawnPanel(){const grid=document.getElementById('spawnGrid');grid.innerHTML='';spawnColorBtn.textContent=spawnColor==='w'?'⚪ Белые':'⚫ Чёрные';spawnColorBtn.className='spawn-color-btn'+(spawnColor==='b'?' dark':'');spawnColorBtn.onclick=()=>{spawnColor=spawnColor==='w'?'b':'w';if(spawnMode){spawnMode=null}buildSpawnPanel();render()};spawnTypes.forEach(([type,label])=>{const btn=document.createElement('div');btn.className='spawn-btn';btn.dataset.type=type;const key=spawnColor+type;if(croppedImages[key]){const img=document.createElement('img');img.src=croppedImages[key];btn.appendChild(img)}else{btn.textContent=label;btn.style.color=spawnColor==='w'?'#fff':'#ddd'}btn.onclick=()=>selectSpawn(key);grid.appendChild(btn)});if(spawnMode){const type=spawnMode.slice(1);const el=document.querySelector(`.spawn-btn[data-type="${type}"]`);if(el)el.classList.add('active')}}
-function selectSpawn(pk){document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));if(spawnMode===pk){spawnMode=null;deleteMode=false;btnDel.classList.remove('active');setTechMsg('Спавн выключен')}else{spawnMode=pk;deleteMode=false;btnDel.classList.remove('active');const type=pk.slice(1);const el=document.querySelector(`.spawn-btn[data-type="${type}"]`);if(el)el.classList.add('active');setTechMsg('Выберите клетку')}render()}
+function buildSpawnPanel(){
+const grid=document.getElementById('spawnGrid');
+grid.innerHTML='';
+spawnModeLine.innerHTML='';
+[['w','⚪ Белые'],['b','⚫ Чёрные']].forEach(([val,label])=>{const lab=document.createElement('label');lab.className='radio'+(spawnColor===val?' on':'');lab.innerHTML=`<input type="radio" name="spawnColor" value="${val}" ${spawnColor===val?'checked':''}>${label}`;lab.querySelector('input').onchange=()=>{spawnColor=val;spawnMode=null;deleteMode=false;btnDel.classList.remove('active');document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));buildSpawnPanel();render();setTechMsg(spawnColor==='w'?'Спавн: белые':'Спавн: чёрные')};spawnModeLine.appendChild(lab)});
+spawnTypes.forEach(([type,label])=>{const btn=document.createElement('div');btn.className='spawn-btn';btn.dataset.type=type;const key=spawnColor+type;if(croppedImages[key]){const img=document.createElement('img');img.src=croppedImages[key];btn.appendChild(img)}else{btn.textContent=label;btn.style.color=spawnColor==='w'?'#fff':'#ddd'}btn.onclick=()=>selectSpawn(key);grid.appendChild(btn)});
+if(spawnMode){const type=spawnMode.slice(1);const el=document.querySelector(`.spawn-btn[data-type="${type}"]`);if(el)el.classList.add('active')}
+}
+function openSpawn(){if(!isHost)return;buildSpawnPanel();spawnScreen.classList.add('visible')}
+function closeSpawn(){spawnScreen.classList.remove('visible')}
+function selectSpawn(pk){document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));if(spawnMode===pk){spawnMode=null;deleteMode=false;btnDel.classList.remove('active');setTechMsg('Спавн выключен')}else{spawnMode=pk;deleteMode=false;btnDel.classList.remove('active');const type=pk.slice(1);const el=document.querySelector(`.spawn-btn[data-type="${type}"]`);if(el)el.classList.add('active');setTechMsg('Выберите клетку')}closeSpawn();render()}
 const modalOverlay=document.getElementById('modalOverlay'),modalText=document.getElementById('modalText'),modalCancel=document.getElementById('modalCancel'),modalOk=document.getElementById('modalOk');
 let modalCallback=null;
 function showModal(text,cb){modalText.textContent=text;modalCallback=cb;modalOverlay.classList.add('visible')}
 function hideModal(){modalOverlay.classList.remove('visible');modalCallback=null}
 modalCancel.onclick=hideModal;
 modalOk.onclick=()=>{if(modalCallback)modalCallback();hideModal()};
-if(isHost){btnDel.style.display='block';btnSide.style.display='block';btnReset.style.display='block';btnUndo.style.display='block';spawnPanel.classList.add('visible');btnUndo.onclick=undoMove;btnDel.onclick=()=>{deleteMode=!deleteMode;spawnMode=null;document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));btnDel.classList.toggle('active',deleteMode);setTechMsg(deleteMode?'Режим удаления':'Выключено');if(deleteMode)selected=null;render()};btnSide.onclick=()=>{myColor=myColor==='w'?'b':'w';hostColor=myColor;selected=null;updateSideButton();updateBoardOrientation();setTechMsg(`Теперь вы за ${myColor==='w'?'белых':'чёрных'}`);syncToFirebase();render()};btnReset.onclick=()=>showModal('Сбросить игру?',()=>{startBoard();blocked.clear();selected=null;currentTurn='w';gameOver=false;deleteMode=false;spawnMode=null;btnDel.classList.remove('active');document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));try{chatRef.remove()}catch(e){}lastMsgCount=0;unreadCount=0;chatBadge.style.display='none';renderChatEmpty();syncToFirebase();render();updateStatus();updateMovesList();setTechMsg('Игра сброшена')})}
+if(isHost){btnDel.style.display='block';btnSide.style.display='block';btnReset.style.display='block';btnUndo.style.display='block';btnSpawn.style.display='flex';btnSpawn.onclick=openSpawn;spawnClose.onclick=closeSpawn;spawnScrim.onclick=closeSpawn;btnUndo.onclick=undoMove;btnDel.onclick=()=>{deleteMode=!deleteMode;spawnMode=null;document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));btnDel.classList.toggle('active',deleteMode);setTechMsg(deleteMode?'Режим удаления':'Выключено');if(deleteMode)selected=null;render()};btnSide.onclick=()=>{myColor=myColor==='w'?'b':'w';hostColor=myColor;selected=null;updateSideButton();updateBoardOrientation();setTechMsg(`Теперь вы за ${myColor==='w'?'белых':'чёрных'}`);syncToFirebase();render()};btnReset.onclick=()=>showModal('Сбросить игру?',()=>{startBoard();blocked.clear();selected=null;currentTurn='w';gameOver=false;deleteMode=false;spawnMode=null;btnDel.classList.remove('active');document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));try{chatRef.remove()}catch(e){}lastMsgCount=0;unreadCount=0;chatBadge.style.display='none';renderChatEmpty();syncToFirebase();render();updateStatus();updateMovesList();setTechMsg('Игра сброшена')})}
 function updateMovesList(){const movesListEl=document.getElementById('movesList');if(!moveHistory||moveHistory.length===0){movesListEl.innerHTML='<div class="empty-hint">Пока нет ходов</div>';return}movesListEl.innerHTML='';for(let i=0;i<moveHistory.length;i+=2){const moveNum=Math.floor(i/2)+1;const whiteMove=moveHistory[i]||'';const blackMove=moveHistory[i+1]||'';const entry=document.createElement('div');entry.className='move-entry';entry.innerHTML=`<span class="move-num">${moveNum}.</span><span class="move-white">${whiteMove}</span><span class="move-black">${blackMove}</span>`;if(i+1===moveHistory.length)entry.classList.add('hl');movesListEl.appendChild(entry)}movesListEl.scrollTop=movesListEl.scrollHeight}
 updateBoardOrientation();
 render();
