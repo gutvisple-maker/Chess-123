@@ -13,19 +13,19 @@
 }
 html,body{height:100%}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt);margin:0;padding:0;display:flex;flex-direction:column;align-items:center;min-height:100vh;min-height:100dvh;overflow-x:hidden;overscroll-behavior-y:contain}
-.board-container{width:100%;max-width:600px;padding:14px 12px 0;display:flex;flex-direction:column;gap:8px}
+.board-container{width:100%;max-width:1000px;padding:14px 12px 0;display:flex;flex-direction:column;gap:8px;container-type:inline-size}
 .board-top{display:flex;justify-content:flex-end;align-items:center;min-height:40px}
 #board{margin:0 auto;flex:none}
-#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;aspect-ratio:1/1;border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.45);transition:transform .3s}
+#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:min(100%, calc(100dvh - 180px));height:auto;aspect-ratio:1/1;border-radius:8px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.45);transition:transform .3s}
 #board.flipped{transform:rotate(180deg)}
 #board.flipped .piece-img,#board.flipped .move-dot,#board.flipped .piece-txt{transform:rotate(180deg)}
 .square{display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;position:relative;overflow:hidden}
 .light{background:var(--board-light)}.dark{background:var(--board-dark)}
 .blocked{background:#2a2a2a!important;cursor:not-allowed}
 .piece-img{width:90%;height:90%;object-fit:contain;pointer-events:none;display:block}
-.piece-txt{font-size:34px;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.piece-txt{font-size:7cqw;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .piece-txt.w{color:#fff}.piece-txt.b{color:#1a1a1a}
-.controls-wrapper{width:100%;max-width:600px;padding:10px 12px 14px;display:flex;flex-direction:column;gap:8px}
+.controls-wrapper{width:100%;max-width:1000px;padding:10px 12px 14px;display:flex;flex-direction:column;gap:8px}
 .status-bar{display:flex;gap:8px;width:100%}
 .status-game,.status-tech{flex:1;text-align:center;font-size:14px;font-weight:600;padding:9px;background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:24px;display:flex;align-items:center;justify-content:center;word-break:break-word}
 .status-game{color:var(--txt)}
@@ -41,32 +41,6 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
 .btn-side{background:var(--blue);color:#fff}
 .btn-reset{background:#c77d3e;color:#fff}
 .btn-undo{background:#955ba8;color:#fff}
-.spawn-panel{display:none;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px}
-.spawn-panel.visible{display:block}
-.spawn-color-btn{width:100%;padding:8px;font-size:13px;background:#cfb487;color:#31210a;border:none;border-radius:6px;cursor:pointer;font-weight:700;margin-bottom:6px}
-.spawn-color-btn.dark{background:#8a7358;color:#fff}
-.spawn-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
-.spawn-btn{aspect-ratio:1;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:2px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:22px;position:relative;user-select:none}
-.spawn-btn:hover{border-color:var(--muted)}
-.spawn-btn.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
-.spawn-btn img{width:100%;height:100%;object-fit:contain;pointer-events:none}
-.spawn-launch{width:auto;height:40px;padding:0 16px;background:var(--blue);color:#fff;border:none;border-radius:20px;cursor:pointer;font-weight:700;font-size:13px;flex:none;display:flex;align-items:center;gap:6px;transition:all .2s}
-.spawn-launch:hover{filter:brightness(1.1)}
-.spawn-launch:active{transform:scale(.95)}
-.spawn-screen{display:none;position:fixed;left:0;right:0;top:0;bottom:0;z-index:1500;align-items:flex-end;justify-content:center}
-.spawn-screen.visible{display:flex}
-.spawn-scrim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
-.spawn-sheet{position:relative;width:100%;max-width:600px;background:var(--panel);border:1px solid var(--line);border-radius:16px 16px 0 0;padding:10px 12px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.5);animation:slideUp .25s ease}
-@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
-.spawn-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-.spawn-title{font-size:15px;font-weight:700}
-.spawn-close{background:var(--panel2);border:1px solid var(--line);color:var(--txt);font-size:16px;width:34px;height:34px;border-radius:50%;cursor:pointer;flex:none}
-.spawn-close:hover{filter:brightness(1.1)}
-.spawn-mode-line{display:flex;gap:8px;margin-bottom:8px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px}
-.radio{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:7px;border-radius:6px;cursor:pointer;font-weight:700;font-size:14px;color:var(--muted);transition:all .15s}
-.radio input{accent-color:var(--accent);width:16px;height:16px;cursor:pointer}
-.radio.on{background:var(--panel);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line)}
-.spawn-hint{font-size:12px;color:var(--muted);text-align:center;padding-bottom:6px}
 .selected{box-shadow:inset 0 0 0 4px rgba(243,235,76,.9)}
 .move-dot{width:22%;height:22%;background:rgba(0,0,0,.25);border-radius:50%;position:absolute;pointer-events:none}
 .square.move-cap::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 0 6px rgba(0,0,0,.3);pointer-events:none}
@@ -118,21 +92,13 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
   .chat-toggle{width:34px;height:34px;font-size:18px}
   .btn-row button{font-size:11px;padding:7px 4px}
   .status-game,.status-tech{font-size:13px;padding:6px}
-  .spawn-panel{padding:5px}
-  .spawn-color-btn{padding:5px;font-size:12px;margin-bottom:3px}
-  .spawn-grid{grid-template-columns:repeat(6,1fr);gap:3px}
-  .spawn-btn{font-size:17px;padding:1px}
-  .spawn-launch{height:34px;font-size:12px;padding:0 12px}
-  .spawn-sheet{padding:6px 6px calc(10px + env(safe-area-inset-bottom))}
-  .radio{font-size:13px;padding:5px}
-  #board{width:min(100%, calc(100dvh - 200px));height:auto;aspect-ratio:1}
+  #board{width:min(100%, calc(100dvh - 150px));height:auto;aspect-ratio:1}
 }
 </style>
 </head>
 <body>
 <div class="board-container">
 <div class="board-top">
-<button id="btnSpawn" class="spawn-launch" style="display:none">🛠</button>
 <div style="flex:1"></div>
 <div class="chat-toggle" id="chatToggle"><span class="chat-badge" id="chatBadge">0</span>‹</div>
 </div>
@@ -148,18 +114,6 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
 <button id="btnSide" class="btn-side" style="display:none">🔄 Сторона: Белые</button>
 <button id="btnReset" class="btn-reset" style="display:none">🔄 Рестарт</button>
 <button id="btnUndo" class="btn-undo" style="display:none">↩ Отмена</button>
-</div>
-<div id="spawnScreen" class="spawn-screen">
-<div class="spawn-scrim" id="spawnScrim"></div>
-<div class="spawn-sheet">
-<div class="spawn-header">
-<span class="spawn-title">🛠 Расстановка</span>
-<button class="spawn-close" id="spawnClose">✕</button>
-</div>
-<div class="spawn-mode-line" id="spawnModeLine"></div>
-<div class="spawn-hint">Выберите — затем коснитесь клетки на доске</div>
-<div class="spawn-grid" id="spawnGrid"></div>
-</div>
 </div>
 </div>
 <div id="chatPanel" class="chat-panel">
@@ -192,16 +146,15 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
-const APP_VERSION='1.9.6';
+const APP_VERSION='1.9.7';
 const isHost=location.hash==='#h';
 const CLIENT_ID='c'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
 try{firebase.initializeApp({apiKey:"AIzaSyAJJr63C9nLQ6SHHwDbqTmX3xHFY-_eyXM",authDomain:"chess-30025.firebaseapp.com",databaseURL:"https://chess-30025-default-rtdb.firebaseio.com",projectId:"chess-30025",storageBucket:"chess-30025.firebasestorage.app",messagingSenderId:"33351797755",appId:"1:33351797755:web:bea157f178c09b6c0d595e"})}catch(e){}
 const db=firebase.database();
-let board=Array(64).fill(null),blocked=new Set(),selected=null,currentTurn='w',gameOver=false,myColor=isHost?'w':'b',deleteMode=false,spawnMode=null,spawnColor='w',lastMove=null,enPassantTarget=null,castlingRights={wK:true,wQ:true,bK:true,bQ:true},chatOpen=false,lastMsgCount=0,unreadCount=0,moveHistory=[],appliedRev=0,appliedWriter='',hostColor='w',undoStack=[];
+let board=Array(64).fill(null),blocked=new Set(),selected=null,currentTurn='w',gameOver=false,myColor=isHost?'w':'b',deleteMode=false,lastMove=null,enPassantTarget=null,castlingRights={wK:true,wQ:true,bK:true,bQ:true},chatOpen=false,lastMsgCount=0,unreadCount=0,moveHistory=[],appliedRev=0,appliedWriter='',hostColor='w',undoStack=[];
 const startBoard=()=>{board=Array(64).fill(null);gameOver=false;lastMove=null;enPassantTarget=null;castlingRights={wK:true,wQ:true,bK:true,bQ:true};moveHistory=[];undoStack=[];board[0]='bR';board[1]='bN';board[2]='bB';board[3]='bQ';board[4]='bK';board[5]='bB';board[6]='bN';board[7]='bR';for(let i=8;i<16;i++)board[i]='bP';for(let i=48;i<56;i++)board[i]='wP';board[56]='wR';board[57]='wN';board[58]='wB';board[59]='wQ';board[60]='wK';board[61]='wB';board[62]='wN';board[63]='wR'};
 startBoard();
 const pieceFiles={'wP':'white_pawn.png','wR':'white_rook.png','wN':'white_knight.png','wB':'white_bishop.png','wQ':'white_qween.png','wK':'white_king.png','bP':'black_pawn.png','bR':'black_rook.png','bN':'black_knight.png','bB':'black_bishop.png','bQ':'black_qween.png','bK':'black_king.png','wCKING':'white_custom_king.png','wCQUEEN':'white_custom_queen.png','wCBISHOP':'white_custom_bishop.png','wCROOK':'white_custom_rook.png','wCKNIGHT':'white_custom_knight.png','wCPAWN':'white_pawn.png','bCKING':'black_custom_king.png','bCQUEEN':'black_custom_queen.png','bCBISHOP':'black_custom_bishop.png','bCROOK':'black_custom_rook.png','bCKNIGHT':'black_custom_knight.png','bCPAWN':'black_pawn.png'};
-const spawnTypes=[['K','♔'],['Q','♕'],['B','♗'],['N','♘'],['R','♖'],['P','♙'],['CKING','🚀'],['CQUEEN','👑'],['CBISHOP','🐉'],['CROOK','💣'],['CKNIGHT','🐴'],['CPAWN','♙']];
 const uniTxt={wK:'♔',wQ:'♕',wR:'♖',wB:'♗',wN:'♘',wP:'♙',bK:'♚',bQ:'♛',bR:'♜',bB:'♝',bN:'♞',bP:'♟',wCKING:'🚀',bCKING:'🚀',wCQUEEN:'👑',bCQUEEN:'👑',wCBISHOP:'🐉',bCBISHOP:'🐉',wCROOK:'💣',bCROOK:'💣',wCKNIGHT:'🐴',bCKNIGHT:'🐴',wCPAWN:'♙',bCPAWN:'♙'};
 const croppedImages={};
 const pieceCache={};
@@ -267,17 +220,17 @@ function undoMove(){
   enPassantTarget=(snap.enPassantTarget==null?null:snap.enPassantTarget);
   castlingRights=snap.castlingRights||{wK:true,wQ:true,bK:true,bQ:true};
   moveHistory=snap.moveHistory||[];
-  selected=null;gameOver=false;deleteMode=false;spawnMode=null;
-  btnDel.classList.remove('active');document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));
+  selected=null;gameOver=false;deleteMode=false;
+  btnDel.classList.remove('active');
   syncToFirebase();render();updateStatus();updateMovesList();
   setTechMsg('Ход отменён');
 }
 const boardEl=document.getElementById('board');
 function updateBoardOrientation(){if(myColor==='b')boardEl.classList.add('flipped');else boardEl.classList.remove('flipped')}
-function render(){boardEl.innerHTML='';if(selected!==null&&!board[selected])selected=null;const pm=(selected!==null&&!gameOver&&!deleteMode&&!spawnMode)?getValidMoves(selected):[];let ci=-1;const kt=[];for(let i=0;i<64;i++)if(board[i]===currentTurn+'K')kt.push(i);if(kt.length===1&&isKingInCheck(currentTurn))ci=kt[0];for(let i=0;i<64;i++){const sq=document.createElement('div'),r=Math.floor(i/8),c=i%8;sq.className='square '+((r+c)%2===0?'light':'dark');if(blocked.has(i))sq.classList.add('blocked');if(lastMove&&(lastMove.from===i||lastMove.to===i))sq.classList.add('last-move');if(selected===i)sq.classList.add('selected');if(i===ci)sq.classList.add('check');if(pm.includes(i)){if(board[i]){sq.classList.add('move-cap')}else{const d=document.createElement('div');d.className='move-dot';sq.appendChild(d)}}if(board[i]){const key=board[i];if(croppedImages[key]){const im=document.createElement('img');im.src=croppedImages[key];im.className='piece-img';sq.appendChild(im)}else{const sp=document.createElement('span');sp.className='piece-txt '+key[0];sp.textContent=uniTxt[key]||'?';sq.appendChild(sp)}}sq.dataset.index=i;sq.addEventListener('click',()=>onSquareClick(i));boardEl.appendChild(sq)}}
+function render(){boardEl.innerHTML='';if(selected!==null&&!board[selected])selected=null;const pm=(selected!==null&&!gameOver&&!deleteMode)?getValidMoves(selected):[];let ci=-1;const kt=[];for(let i=0;i<64;i++)if(board[i]===currentTurn+'K')kt.push(i);if(kt.length===1&&isKingInCheck(currentTurn))ci=kt[0];for(let i=0;i<64;i++){const sq=document.createElement('div'),r=Math.floor(i/8),c=i%8;sq.className='square '+((r+c)%2===0?'light':'dark');if(blocked.has(i))sq.classList.add('blocked');if(lastMove&&(lastMove.from===i||lastMove.to===i))sq.classList.add('last-move');if(selected===i)sq.classList.add('selected');if(i===ci)sq.classList.add('check');if(pm.includes(i)){if(board[i]){sq.classList.add('move-cap')}else{const d=document.createElement('div');d.className='move-dot';sq.appendChild(d)}}if(board[i]){const key=board[i];if(croppedImages[key]){const im=document.createElement('img');im.src=croppedImages[key];im.className='piece-img';sq.appendChild(im)}else{const sp=document.createElement('span');sp.className='piece-txt '+key[0];sp.textContent=uniTxt[key]||'?';sq.appendChild(sp)}}sq.dataset.index=i;sq.addEventListener('click',()=>onSquareClick(i));boardEl.appendChild(sq)}}
 function canSelectPiece(p){if(!p)return false;if(p[0]!==currentTurn)return false;if(isHost)return true;return currentTurn!==hostColor}
 function explode3x3(centerIdx){const cr=Math.floor(centerIdx/8),cc=centerIdx%8;let exploded=0;for(let dr=-1;dr<=1;dr++){for(let dc=-1;dc<=1;dc++){const r=cr+dr,c=cc+dc;if(isValid(r,c)){const ti=r*8+c;if(board[ti]){board[ti]=null;exploded++}}}}return exploded}
-function onSquareClick(i){if(deleteMode&&isHost){if(blocked.has(i)){blocked.delete(i);setTechMsg('Клетка разблокирована')}else if(board[i]){board[i]=null;selected=null;setTechMsg('Фигура удалена')}else{blocked.add(i);setTechMsg('Клетка заблокирована')}gameOver=false;syncToFirebase();render();updateStatus();return}if(spawnMode&&isHost){if(blocked.has(i)){setTechMsg('Клетка заблокирована!');return}board[i]=spawnMode;gameOver=false;syncToFirebase();render();updateStatus();setTechMsg('Фигура поставлена');return}if(gameOver)return;const p=board[i];if(selected===null){if(canSelectPiece(p)){selected=i;render()}}else{if(i===selected){selected=null;render();return}const sp=board[selected],vm=getValidMoves(selected);if(vm.includes(i)){const fromRow=Math.floor(selected/8),fromCol=selected%8,toRow=Math.floor(i/8),toCol=i%8;const captured=board[i]!==null;const isCastle=(sp.slice(1)==='K'&&Math.abs(toCol-fromCol)===2);const castleSide=isCastle?(toCol===6?'K':'Q'):null;
+function onSquareClick(i){if(deleteMode&&isHost){if(blocked.has(i)){blocked.delete(i);setTechMsg('Клетка разблокирована')}else if(board[i]){board[i]=null;selected=null;setTechMsg('Фигура удалена')}else{blocked.add(i);setTechMsg('Клетка заблокирована')}gameOver=false;syncToFirebase();render();updateStatus();return}if(gameOver)return;const p=board[i];if(selected===null){if(canSelectPiece(p)){selected=i;render()}}else{if(i===selected){selected=null;render();return}const sp=board[selected],vm=getValidMoves(selected);if(vm.includes(i)){const fromRow=Math.floor(selected/8),fromCol=selected%8,toRow=Math.floor(i/8),toCol=i%8;const captured=board[i]!==null;const isCastle=(sp.slice(1)==='K'&&Math.abs(toCol-fromCol)===2);const castleSide=isCastle?(toCol===6?'K':'Q'):null;
 const tempBoard=[...board];tempBoard[i]=sp;tempBoard[selected]=null;
 if(isCastle){if(toCol===6){tempBoard[fromRow*8+5]=tempBoard[fromRow*8+7];tempBoard[fromRow*8+7]=null}else if(toCol===2){tempBoard[fromRow*8+3]=tempBoard[fromRow*8+0];tempBoard[fromRow*8+0]=null}}
 if((sp==='wP'||sp==='wCPAWN')&&toRow===0){tempBoard[i]='wQ'}if((sp==='bP'||sp==='bCPAWN')&&toRow===7){tempBoard[i]='bQ'}
@@ -295,11 +248,19 @@ currentTurn=currentTurn==='w'?'b':'w';
 gameOver=false;
 syncToFirebase();render();updateStatus();updateMovesList()}else{if(canSelectPiece(p)){selected=i;render()}else{selected=null;render()}}}}
 const roomRef=db.ref('rooms/default');
-function syncToFirebase(){try{const rev=appliedRev+1;appliedRev=rev;appliedWriter=CLIENT_ID;roomRef.update({board:board,blocked:Array.from(blocked),turn:currentTurn,hostColor:isHost?myColor:hostColor,lastMove:lastMove,enPassantTarget:enPassantTarget,castlingRights:castlingRights,moveHistory:moveHistory,updated:Date.now(),rev:rev,writer:CLIENT_ID})}catch(e){}}
+let syncDebounce=null,syncLead=true,pendingState=null;
+function doWrite(st){const rev=appliedRev+1;appliedRev=rev;appliedWriter=CLIENT_ID;try{roomRef.update(Object.assign({},st,{rev:rev,writer:CLIENT_ID}))}catch(e){}}
+function syncToFirebase(){
+  const st={board:board,blocked:Array.from(blocked),turn:currentTurn,hostColor:isHost?myColor:hostColor,lastMove:lastMove,enPassantTarget:enPassantTarget,castlingRights:castlingRights,moveHistory:moveHistory};
+  pendingState=st;
+  if(syncLead){syncLead=false;doWrite(st);pendingState=null}
+  if(syncDebounce)clearTimeout(syncDebounce);
+  syncDebounce=setTimeout(()=>{syncDebounce=null;syncLead=true;if(pendingState){const last=pendingState;pendingState=null;doWrite(last)}},80);
+}
 roomRef.on('value',snap=>{const d=snap.val();if(!d){statusGameEl.textContent='Сделайте ход';return}
 if(typeof d.rev==='number'){const w=d.writer||'';if(d.rev<appliedRev)return;if(d.rev===appliedRev&&w<=appliedWriter)return;appliedRev=d.rev;appliedWriter=w}else if(d.writer===CLIENT_ID){return}
 if(d.board)board=Array.from({length:64},(_,i)=>d.board[i]||null);blocked=new Set(d.blocked||[]);currentTurn=d.turn||'w';lastMove=d.lastMove||null;enPassantTarget=(d.enPassantTarget==null?null:d.enPassantTarget);castlingRights=d.castlingRights||{wK:true,wQ:true,bK:true,bQ:true};moveHistory=d.moveHistory||[];if(d.hostColor){hostColor=d.hostColor;if(!isHost)myColor=hostColor==='w'?'b':'w'}selected=null;updateBoardOrientation();if(isHost)updateSideButton();render();updateStatus();updateMovesList()});
-const chatRef=db.ref('rooms/default/chat');
+const chatRef=db.ref('chat/default');
 const chatMessagesEl=document.getElementById('chatMessages'),chatBadge=document.getElementById('chatBadge');
 function renderChatEmpty(){chatMessagesEl.innerHTML='<div class="empty-hint">♟ Шахматы<span class="ver">v'+APP_VERSION+'</span></div>'}
 renderChatEmpty();
@@ -311,33 +272,21 @@ document.getElementById('chatInput').addEventListener('keypress',e=>{if(e.key===
 const chatPanel=document.getElementById('chatPanel'),chatToggle=document.getElementById('chatToggle');
 chatToggle.onclick=()=>{chatOpen=!chatOpen;chatPanel.classList.toggle('open',chatOpen);if(chatOpen){unreadCount=0;chatBadge.style.display='none';setTimeout(()=>document.getElementById('chatInput').focus(),300)}};
 document.getElementById('chatClose').onclick=()=>{chatOpen=false;chatPanel.classList.remove('open')};
-const btnDel=document.getElementById('btnDel'),btnSide=document.getElementById('btnSide'),btnReset=document.getElementById('btnReset'),btnUndo=document.getElementById('btnUndo'),btnSpawn=document.getElementById('btnSpawn'),spawnScreen=document.getElementById('spawnScreen'),spawnClose=document.getElementById('spawnClose'),spawnScrim=document.getElementById('spawnScrim'),spawnModeLine=document.getElementById('spawnModeLine');
+const btnDel=document.getElementById('btnDel'),btnSide=document.getElementById('btnSide'),btnReset=document.getElementById('btnReset'),btnUndo=document.getElementById('btnUndo');
 function updateSideButton(){btnSide.textContent=myColor==='w'?'🔄 Сторона: Белые':'🔄 Сторона: Чёрные'}
 updateSideButton();
-function buildSpawnPanel(){
-const grid=document.getElementById('spawnGrid');
-grid.innerHTML='';
-spawnModeLine.innerHTML='';
-[['w','⚪ Белые'],['b','⚫ Чёрные']].forEach(([val,label])=>{const lab=document.createElement('label');lab.className='radio'+(spawnColor===val?' on':'');lab.innerHTML=`<input type="radio" name="spawnColor" value="${val}" ${spawnColor===val?'checked':''}>${label}`;lab.querySelector('input').onchange=()=>{spawnColor=val;spawnMode=null;deleteMode=false;btnDel.classList.remove('active');document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));buildSpawnPanel();render();setTechMsg(spawnColor==='w'?'Спавн: белые':'Спавн: чёрные')};spawnModeLine.appendChild(lab)});
-spawnTypes.forEach(([type,label])=>{const btn=document.createElement('div');btn.className='spawn-btn';btn.dataset.type=type;const key=spawnColor+type;if(croppedImages[key]){const img=document.createElement('img');img.src=croppedImages[key];btn.appendChild(img)}else{btn.textContent=label;btn.style.color=spawnColor==='w'?'#fff':'#ddd'}btn.onclick=()=>selectSpawn(key);grid.appendChild(btn)});
-if(spawnMode){const type=spawnMode.slice(1);const el=document.querySelector(`.spawn-btn[data-type="${type}"]`);if(el)el.classList.add('active')}
-}
-function openSpawn(){if(!isHost)return;buildSpawnPanel();spawnScreen.classList.add('visible')}
-function closeSpawn(){spawnScreen.classList.remove('visible')}
-function selectSpawn(pk){document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));if(spawnMode===pk){spawnMode=null;deleteMode=false;btnDel.classList.remove('active');setTechMsg('Спавн выключен')}else{spawnMode=pk;deleteMode=false;btnDel.classList.remove('active');const type=pk.slice(1);const el=document.querySelector(`.spawn-btn[data-type="${type}"]`);if(el)el.classList.add('active');setTechMsg('Выберите клетку')}closeSpawn();render()}
 const modalOverlay=document.getElementById('modalOverlay'),modalText=document.getElementById('modalText'),modalCancel=document.getElementById('modalCancel'),modalOk=document.getElementById('modalOk');
 let modalCallback=null;
 function showModal(text,cb){modalText.textContent=text;modalCallback=cb;modalOverlay.classList.add('visible')}
 function hideModal(){modalOverlay.classList.remove('visible');modalCallback=null}
 modalCancel.onclick=hideModal;
 modalOk.onclick=()=>{if(modalCallback)modalCallback();hideModal()};
-if(isHost){btnDel.style.display='block';btnSide.style.display='block';btnReset.style.display='block';btnUndo.style.display='block';btnSpawn.style.display='flex';btnSpawn.onclick=openSpawn;spawnClose.onclick=closeSpawn;spawnScrim.onclick=closeSpawn;btnUndo.onclick=undoMove;btnDel.onclick=()=>{deleteMode=!deleteMode;spawnMode=null;document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));btnDel.classList.toggle('active',deleteMode);setTechMsg(deleteMode?'Режим удаления':'Выключено');if(deleteMode)selected=null;render()};btnSide.onclick=()=>{myColor=myColor==='w'?'b':'w';hostColor=myColor;selected=null;updateSideButton();updateBoardOrientation();setTechMsg(`Теперь вы за ${myColor==='w'?'белых':'чёрных'}`);syncToFirebase();render()};btnReset.onclick=()=>showModal('Сбросить игру?',()=>{startBoard();blocked.clear();selected=null;currentTurn='w';gameOver=false;deleteMode=false;spawnMode=null;btnDel.classList.remove('active');document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));try{chatRef.remove()}catch(e){}lastMsgCount=0;unreadCount=0;chatBadge.style.display='none';renderChatEmpty();syncToFirebase();render();updateStatus();updateMovesList();setTechMsg('Игра сброшена')})}
+if(isHost){btnDel.style.display='block';btnSide.style.display='block';btnReset.style.display='block';btnUndo.style.display='block';btnUndo.onclick=undoMove;btnDel.onclick=()=>{deleteMode=!deleteMode;btnDel.classList.toggle('active',deleteMode);setTechMsg(deleteMode?'Режим удаления':'Выключено');if(deleteMode)selected=null;render()};btnSide.onclick=()=>{myColor=myColor==='w'?'b':'w';hostColor=myColor;selected=null;updateSideButton();updateBoardOrientation();setTechMsg(`Теперь вы за ${myColor==='w'?'белых':'чёрных'}`);syncToFirebase();render()};btnReset.onclick=()=>showModal('Сбросить игру?',()=>{startBoard();blocked.clear();selected=null;currentTurn='w';gameOver=false;deleteMode=false;btnDel.classList.remove('active');try{chatRef.remove()}catch(e){}lastMsgCount=0;unreadCount=0;chatBadge.style.display='none';renderChatEmpty();syncToFirebase();render();updateStatus();updateMovesList();setTechMsg('Игра сброшена')})}
 function updateMovesList(){const movesListEl=document.getElementById('movesList');if(!moveHistory||moveHistory.length===0){movesListEl.innerHTML='<div class="empty-hint">Пока нет ходов</div>';return}movesListEl.innerHTML='';for(let i=0;i<moveHistory.length;i+=2){const moveNum=Math.floor(i/2)+1;const whiteMove=moveHistory[i]||'';const blackMove=moveHistory[i+1]||'';const entry=document.createElement('div');entry.className='move-entry';entry.innerHTML=`<span class="move-num">${moveNum}.</span><span class="move-white">${whiteMove}</span><span class="move-black">${blackMove}</span>`;if(i+1===moveHistory.length)entry.classList.add('hl');movesListEl.appendChild(entry)}movesListEl.scrollTop=movesListEl.scrollHeight}
 updateBoardOrientation();
 render();
 updateStatus();
 updateMovesList();
-if(isHost)buildSpawnPanel();
 setTechMsg('v'+APP_VERSION);
 const standardK=['wP','wR','wN','wB','wQ','wK','bP','bR','bN','bB','bQ','bK'];
 const customK=Object.keys(pieceFiles).filter(k=>standardK.indexOf(k)<0);
@@ -352,7 +301,6 @@ function loadPieces(){
         loadPieces();
       }else{
         if(!imgHot){imgHot=true;render()}
-        if(isHost)buildSpawnPanel();
       }
       return;
     }
