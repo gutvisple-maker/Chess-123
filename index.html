@@ -105,7 +105,7 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
   .spawn-color-btn{padding:4px;font-size:12px;margin-bottom:3px}
   .spawn-grid{grid-template-columns:repeat(6,1fr);gap:4px}
   .spawn-btn{font-size:20px;padding:2px}
-  #board{width:min(100%, calc(100dvh - 330px));height:auto;aspect-ratio:1}
+  #board{width:min(100%, calc(100dvh - 290px));height:auto;aspect-ratio:1}
 }
 </style>
 </head>
@@ -163,7 +163,7 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
-const APP_VERSION='1.9.10';
+const APP_VERSION='1.9.11';
 const isHost=location.hash==='#h';
 const CLIENT_ID='c'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
 try{firebase.initializeApp({apiKey:"AIzaSyAJJr63C9nLQ6SHHwDbqTmX3xHFY-_eyXM",authDomain:"chess-30025.firebaseapp.com",databaseURL:"https://chess-30025-default-rtdb.firebaseio.com",projectId:"chess-30025",storageBucket:"chess-30025.firebasestorage.app",messagingSenderId:"33351797755",appId:"1:33351797755:web:bea157f178c09b6c0d595e"})}catch(e){}
