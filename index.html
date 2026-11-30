@@ -95,17 +95,17 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
 .chat-send{padding:10px 16px;background:var(--accent-dark);color:#102409;border:none;border-radius:50%;cursor:pointer;font-weight:700;font-size:16px;width:42px;height:42px;display:flex;align-items:center;justify-content:center}
 .chat-send:hover{filter:brightness(1.08)}
 @media (max-width:460px){
-  .board-container{padding:10px 6px 0;max-width:100%}
-  .controls-wrapper{padding:8px 6px 12px;max-width:100%}
-  .board-top{min-height:32px}
-  .chat-toggle{width:34px;height:34px;font-size:18px}
-  .btn-row button{font-size:11px;padding:7px 4px}
-  .status-game,.status-tech{font-size:13px;padding:6px}
-  .spawn-panel{padding:5px}
-  .spawn-color-btn{padding:5px;font-size:12px;margin-bottom:3px}
-  .spawn-grid{grid-template-columns:repeat(6,1fr);gap:3px}
-  .spawn-btn{font-size:17px;padding:1px}
-  #board{width:min(100%, calc(100dvh - 150px));height:auto;aspect-ratio:1}
+  .board-container{padding:6px 4px 0;max-width:100%}
+  .controls-wrapper{padding:6px 4px 10px;max-width:100%;gap:5px}
+  .board-top{min-height:28px}
+  .chat-toggle{width:32px;height:32px;font-size:17px}
+  .btn-row button{font-size:11px;padding:6px 3px}
+  .status-game,.status-tech{font-size:12px;padding:4px}
+  .spawn-panel{padding:4px}
+  .spawn-color-btn{padding:4px;font-size:12px;margin-bottom:3px}
+  .spawn-grid{grid-template-columns:repeat(12,1fr);gap:2px}
+  .spawn-btn{font-size:16px;padding:0}
+  #board{width:min(100%, calc(100dvh - 330px));height:auto;aspect-ratio:1}
 }
 </style>
 </head>
@@ -163,7 +163,7 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
-const APP_VERSION='1.9.8';
+const APP_VERSION='1.9.9';
 const isHost=location.hash==='#h';
 const CLIENT_ID='c'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
 try{firebase.initializeApp({apiKey:"AIzaSyAJJr63C9nLQ6SHHwDbqTmX3xHFY-_eyXM",authDomain:"chess-30025.firebaseapp.com",databaseURL:"https://chess-30025-default-rtdb.firebaseio.com",projectId:"chess-30025",storageBucket:"chess-30025.firebasestorage.app",messagingSenderId:"33351797755",appId:"1:33351797755:web:bea157f178c09b6c0d595e"})}catch(e){}
