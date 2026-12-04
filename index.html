@@ -63,7 +63,7 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
 .modal-btns button{padding:10px 20px;font-size:14px}
 .btn-cancel{background:var(--panel2);color:var(--txt)}
 .btn-ok{background:var(--danger);color:#fff}
-.chat-toggle{width:40px;height:40px;background:var(--panel2);border:1px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px;color:var(--txt);transition:all .2s}
+.chat-toggle{position:relative;width:40px;height:40px;background:var(--panel2);border:1px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px;color:var(--txt);transition:all .2s}
 .chat-toggle:hover{background:var(--panel);border-color:var(--accent);color:var(--accent)}
 .chat-toggle:active{transform:scale(.9)}
 .chat-badge{position:absolute;top:-4px;right:-4px;background:var(--danger);color:#fff;font-size:11px;font-weight:700;min-width:20px;height:20px;border-radius:10px;display:none;align-items:center;justify-content:center;padding:0 5px;border:2px solid var(--bg)}
@@ -113,7 +113,7 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
 <div class="board-container">
 <div class="board-top">
 <div style="flex:1"></div>
-<div class="chat-toggle" id="chatToggle"><span class="chat-badge" id="chatBadge">0</span>‹</div>
+<div class="chat-toggle" id="chatToggle" aria-label="Открыть панель партии и чата"><span class="chat-badge" id="chatBadge">0</span>‹</div>
 </div>
 <div id="board"></div>
 </div>
@@ -146,7 +146,7 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
 <div class="moves-header">💬 Чат</div>
 <div class="chat-messages" id="chatMessages"></div>
 <div class="chat-input-area">
-<input type="text" class="chat-input" id="chatInput" placeholder="Написать сообщение..." maxlength="200">
+<input type="text" class="chat-input" id="chatInput" placeholder="Написать сообщение..." maxlength="200" aria-label="Написать сообщение">
 <button class="chat-send" id="chatSend">➤</button>
 </div>
 </div>
@@ -163,11 +163,14 @@ button.active{outline:2px solid var(--accent);box-shadow:0 0 0 1px var(--accent)
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
-const APP_VERSION='1.9.11';
+const APP_VERSION='1.9.12';
 const isHost=location.hash==='#h';
 const CLIENT_ID='c'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
-try{firebase.initializeApp({apiKey:"AIzaSyAJJr63C9nLQ6SHHwDbqTmX3xHFY-_eyXM",authDomain:"chess-30025.firebaseapp.com",databaseURL:"https://chess-30025-default-rtdb.firebaseio.com",projectId:"chess-30025",storageBucket:"chess-30025.firebasestorage.app",messagingSenderId:"33351797755",appId:"1:33351797755:web:bea157f178c09b6c0d595e"})}catch(e){}
-const db=firebase.database();
+let db=null;
+try{
+  firebase.initializeApp({apiKey:"AIzaSyAJJr63C9nLQ6SHHwDbqTmX3xHFY-_eyXM",authDomain:"chess-30025.firebaseapp.com",databaseURL:"https://chess-30025-default-rtdb.firebaseio.com",projectId:"chess-30025",storageBucket:"chess-30025.firebasestorage.app",messagingSenderId:"33351797755",appId:"1:33351797755:web:bea157f178c09b6c0d595e"});
+  db=firebase.database();
+}catch(e){db=null}
 let board=Array(64).fill(null),blocked=new Set(),selected=null,currentTurn='w',gameOver=false,myColor=isHost?'w':'b',deleteMode=false,spawnMode=null,spawnColor='w',lastMove=null,enPassantTarget=null,castlingRights={wK:true,wQ:true,bK:true,bQ:true},chatOpen=false,lastMsgCount=0,unreadCount=0,moveHistory=[],appliedRev=0,appliedWriter='',hostColor='w',undoStack=[];
 const startBoard=()=>{board=Array(64).fill(null);gameOver=false;lastMove=null;enPassantTarget=null;castlingRights={wK:true,wQ:true,bK:true,bQ:true};moveHistory=[];undoStack=[];board[0]='bR';board[1]='bN';board[2]='bB';board[3]='bQ';board[4]='bK';board[5]='bB';board[6]='bN';board[7]='bR';for(let i=8;i<16;i++)board[i]='bP';for(let i=48;i<56;i++)board[i]='wP';board[56]='wR';board[57]='wN';board[58]='wB';board[59]='wQ';board[60]='wK';board[61]='wB';board[62]='wN';board[63]='wR'};
 startBoard();
@@ -265,26 +268,27 @@ lastMove={from:selected,to:i};selected=null;
 currentTurn=currentTurn==='w'?'b':'w';
 gameOver=false;
 syncToFirebase();render();updateStatus();updateMovesList()}else{if(canSelectPiece(p)){selected=i;render()}else{selected=null;render()}}}}
-const roomRef=db.ref('rooms/default');
-let syncDebounce=null,syncLead=true,pendingState=null;
-function doWrite(st){const rev=appliedRev+1;appliedRev=rev;appliedWriter=CLIENT_ID;try{roomRef.update(Object.assign({},st,{rev:rev,writer:CLIENT_ID}))}catch(e){}}
 function syncToFirebase(){
+  if(!roomRef)return;
   const st={board:board,blocked:Array.from(blocked),turn:currentTurn,hostColor:isHost?myColor:hostColor,lastMove:lastMove,enPassantTarget:enPassantTarget,castlingRights:castlingRights,moveHistory:moveHistory};
   pendingState=st;
   if(syncLead){syncLead=false;doWrite(st);pendingState=null}
   if(syncDebounce)clearTimeout(syncDebounce);
   syncDebounce=setTimeout(()=>{syncDebounce=null;syncLead=true;if(pendingState){const last=pendingState;pendingState=null;doWrite(last)}},80);
 }
-roomRef.on('value',snap=>{const d=snap.val();if(!d){statusGameEl.textContent='Сделайте ход';return}
+const roomRef=db?db.ref('rooms/default'):null;
+let syncDebounce=null,syncLead=true,pendingState=null;
+function doWrite(st){if(!roomRef)return;const rev=appliedRev+1;appliedRev=rev;appliedWriter=CLIENT_ID;try{roomRef.update(Object.assign({},st,{rev:rev,writer:CLIENT_ID}))}catch(e){}}
+if(roomRef)roomRef.on('value',snap=>{const d=snap.val();if(!d){statusGameEl.textContent='Сделайте ход';return}
 if(typeof d.rev==='number'){const w=d.writer||'';if(d.rev<appliedRev)return;if(d.rev===appliedRev&&w<=appliedWriter)return;appliedRev=d.rev;appliedWriter=w}else if(d.writer===CLIENT_ID){return}
 if(d.board)board=Array.from({length:64},(_,i)=>d.board[i]||null);blocked=new Set(d.blocked||[]);currentTurn=d.turn||'w';lastMove=d.lastMove||null;enPassantTarget=(d.enPassantTarget==null?null:d.enPassantTarget);castlingRights=d.castlingRights||{wK:true,wQ:true,bK:true,bQ:true};moveHistory=d.moveHistory||[];if(d.hostColor){hostColor=d.hostColor;if(!isHost)myColor=hostColor==='w'?'b':'w'}selected=null;updateBoardOrientation();if(isHost)updateSideButton();render();updateStatus();updateMovesList()});
-const chatRef=db.ref('chat/default');
+const chatRef=db?db.ref('chat/default'):null;
 const chatMessagesEl=document.getElementById('chatMessages'),chatBadge=document.getElementById('chatBadge');
 function renderChatEmpty(){chatMessagesEl.innerHTML='<div class="empty-hint">♟ Шахматы<span class="ver">v'+APP_VERSION+'</span></div>'}
 renderChatEmpty();
-chatRef.on('value',snap=>{const msgs=snap.val()||{};const keys=Object.keys(msgs).sort((a,b)=>(msgs[a].time||0)-(msgs[b].time||0));if(keys.length===0){renderChatEmpty();lastMsgCount=0;return}chatMessagesEl.innerHTML='';keys.forEach(k=>{const m=msgs[k];const senderIsWhite=m.role==='host'?m.hostColor==='w':m.hostColor!=='w';const senderName=senderIsWhite?'♔ Белые':'♟ Чёрные';const isMe=m.role===(isHost?'host':'guest');const div=document.createElement('div');div.className='chat-msg '+(isMe?'me':'them');const time=new Date(m.time).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});div.innerHTML=`<div class="author">${isMe?'Вы':senderName}</div>${escapeHtml(m.text||'')}<div class="time">${time}</div>`;chatMessagesEl.appendChild(div)});chatMessagesEl.scrollTop=chatMessagesEl.scrollHeight;if(keys.length>lastMsgCount&&!chatOpen){unreadCount++;chatBadge.textContent=unreadCount;chatBadge.style.display='flex'}lastMsgCount=keys.length});
+if(chatRef)chatRef.on('value',snap=>{const msgs=snap.val()||{};const keys=Object.keys(msgs).sort((a,b)=>(msgs[a].time||0)-(msgs[b].time||0));if(keys.length===0){renderChatEmpty();lastMsgCount=0;return}chatMessagesEl.innerHTML='';keys.forEach(k=>{const m=msgs[k];const senderIsWhite=m.role==='host'?m.hostColor==='w':m.hostColor!=='w';const senderName=senderIsWhite?'♔ Белые':'♟ Чёрные';const isMe=m.role===(isHost?'host':'guest');const div=document.createElement('div');div.className='chat-msg '+(isMe?'me':'them');const time=new Date(m.time).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});div.innerHTML=`<div class="author">${isMe?'Вы':senderName}</div>${escapeHtml(m.text||'')}<div class="time">${time}</div>`;chatMessagesEl.appendChild(div)});chatMessagesEl.scrollTop=chatMessagesEl.scrollHeight;if(keys.length>lastMsgCount&&!chatOpen){unreadCount++;chatBadge.textContent=unreadCount;chatBadge.style.display='flex'}lastMsgCount=keys.length});
 function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
-function sendChat(){const inp=document.getElementById('chatInput');const text=inp.value.trim();if(!text)return;chatRef.push({text:text,role:isHost?'host':'guest',hostColor:myColor,time:Date.now()});inp.value=''}
+function sendChat(){const inp=document.getElementById('chatInput');const text=inp.value.trim();if(!text)return;if(!chatRef){setTechMsg('Нет соединения с сервером');return}chatRef.push({text:text,role:isHost?'host':'guest',hostColor:myColor,time:Date.now()});inp.value=''}
 document.getElementById('chatSend').onclick=sendChat;
 document.getElementById('chatInput').addEventListener('keypress',e=>{if(e.key==='Enter')sendChat()});
 const chatPanel=document.getElementById('chatPanel'),chatToggle=document.getElementById('chatToggle');
@@ -301,7 +305,7 @@ function showModal(text,cb){modalText.textContent=text;modalCallback=cb;modalOve
 function hideModal(){modalOverlay.classList.remove('visible');modalCallback=null}
 modalCancel.onclick=hideModal;
 modalOk.onclick=()=>{if(modalCallback)modalCallback();hideModal()};
-if(isHost){btnDel.style.display='block';btnSide.style.display='block';btnReset.style.display='block';btnUndo.style.display='block';spawnPanel.classList.add('visible');btnUndo.onclick=undoMove;btnDel.onclick=()=>{deleteMode=!deleteMode;spawnMode=null;document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));btnDel.classList.toggle('active',deleteMode);setTechMsg(deleteMode?'Режим удаления':'Выключено');if(deleteMode)selected=null;render()};btnSide.onclick=()=>{myColor=myColor==='w'?'b':'w';hostColor=myColor;selected=null;updateSideButton();updateBoardOrientation();setTechMsg(`Теперь вы за ${myColor==='w'?'белых':'чёрных'}`);syncToFirebase();render()};btnReset.onclick=()=>showModal('Сбросить игру?',()=>{startBoard();blocked.clear();selected=null;currentTurn='w';gameOver=false;deleteMode=false;spawnMode=null;btnDel.classList.remove('active');document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));try{chatRef.remove()}catch(e){}lastMsgCount=0;unreadCount=0;chatBadge.style.display='none';renderChatEmpty();syncToFirebase();render();updateStatus();updateMovesList();setTechMsg('Игра сброшена')})}
+if(isHost){btnDel.style.display='block';btnSide.style.display='block';btnReset.style.display='block';btnUndo.style.display='block';spawnPanel.classList.add('visible');btnUndo.onclick=undoMove;btnDel.onclick=()=>{deleteMode=!deleteMode;spawnMode=null;document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));btnDel.classList.toggle('active',deleteMode);setTechMsg(deleteMode?'Режим удаления':'Выключено');if(deleteMode)selected=null;render()};btnSide.onclick=()=>{myColor=myColor==='w'?'b':'w';hostColor=myColor;selected=null;updateSideButton();updateBoardOrientation();setTechMsg(`Теперь вы за ${myColor==='w'?'белых':'чёрных'}`);syncToFirebase();render()};btnReset.onclick=()=>showModal('Сбросить игру?',()=>{startBoard();blocked.clear();selected=null;currentTurn='w';gameOver=false;deleteMode=false;spawnMode=null;btnDel.classList.remove('active');document.querySelectorAll('.spawn-btn').forEach(b=>b.classList.remove('active'));try{if(chatRef)chatRef.remove()}catch(e){}lastMsgCount=0;unreadCount=0;chatBadge.style.display='none';renderChatEmpty();syncToFirebase();render();updateStatus();updateMovesList();setTechMsg('Игра сброшена')})}
 function updateMovesList(){const movesListEl=document.getElementById('movesList');if(!moveHistory||moveHistory.length===0){movesListEl.innerHTML='<div class="empty-hint">Пока нет ходов</div>';return}movesListEl.innerHTML='';for(let i=0;i<moveHistory.length;i+=2){const moveNum=Math.floor(i/2)+1;const whiteMove=moveHistory[i]||'';const blackMove=moveHistory[i+1]||'';const entry=document.createElement('div');entry.className='move-entry';entry.innerHTML=`<span class="move-num">${moveNum}.</span><span class="move-white">${whiteMove}</span><span class="move-black">${blackMove}</span>`;if(i+1===moveHistory.length)entry.classList.add('hl');movesListEl.appendChild(entry)}movesListEl.scrollTop=movesListEl.scrollHeight}
 updateBoardOrientation();
 render();
