@@ -162,26 +162,25 @@ function botMoveForColor(botId,color){
   if(moves.length===0)return false;
   if(botId===6){
     const enemy=color==='w'?'b':'w';
-    const val=(p)=>pieceValue[p?p.slice(1):0]||0;
-    let worstMove=null,worstLoss=-1;
+    const evalFor=(tb,who)=>{const s=evaluateBoard(tb);return who==='w'?s:-s};
+    const worstMoves=[];
+    let worstEval=-Infinity;
+    const isCapture=(m)=>board[m.to]!==null;
     for(const move of moves){
       const tb=board.slice();
-      const moving=tb[move.from];
-      const movingVal=val(moving);
       tb[move.to]=tb[move.from];tb[move.from]=null;
-      let loss=0;
-      if(tb[move.to]&&!isSquareAttacked(move.to,color,tb)){loss=movingVal}
-      else if(tb[move.to]&&isSquareAttacked(move.to,color,tb)){
-        const punish=val((()=>{for(let j=0;j<64;j++)if(tb[j]&&tb[j][0]===enemy&&getRawMoves(j,tb).includes(move.to))return tb[j]})());
-        loss=movingVal-punish;
-      }
-      if(loss>worstLoss){worstLoss=loss;worstMove=move}
+      if(move.from+''&&(board[move.from]==='wP'||board[move.from]==='bP')&&Math.floor(move.to/8)===(board[move.from][0]==='w'?0:7))tb[move.to]=board[move.from][0]+'Q';
+      const isCheck=isKingInCheck(enemy,tb);
+      const score=evalFor(tb,enemy);
+      if(score>worstEval+0.5){worstEval=score;worstMoves.length=0}
+      if(Math.abs(score-worstEval)<=0.5)worstMoves.push({...move,capture:isCapture(move),check:isCheck});
     }
-    if(worstMove&&worstLoss>0){selected=worstMove.from;onSquareClick(worstMove.to);setTechMsg('🤖 Worstfish ('+(color==='w'?'белые':'чёрные')+'): '+squareName(worstMove.from)+'→'+squareName(worstMove.to)+' (подставляет фигуру)');return true}
-    let fallback=color==='w'?Infinity:-Infinity;
-    let fb=null;
-    for(const move of moves){const tb=board.slice();tb[move.to]=tb[move.from];tb[move.from]=null;const score=evaluateBoard(tb);if(color==='w'&&score<fallback){fallback=score;fb=move}if(color==='b'&&score>fallback){fallback=score;fb=move}}
-    if(fb){selected=fb.from;onSquareClick(fb.to);setTechMsg('🤖 Worstfish ('+(color==='w'?'белые':'чёрные')+'): '+squareName(fb.from)+'→'+squareName(fb.to));return true}
+    const other=worstMoves.filter(m=>!m.capture&&!m.check);
+    const checks=worstMoves.filter(m=>m.check);
+    const captures=worstMoves.filter(m=>m.capture);
+    const pick=(arr)=>arr[Math.floor(Math.random()*arr.length)];
+    const chosen=pick(other.length?other:(checks.length?checks:captures));
+    if(chosen){selected=chosen.from;onSquareClick(chosen.to);setTechMsg('🤖 Worstfish ('+(color==='w'?'белые':'чёрные')+'): '+squareName(chosen.from)+'→'+squareName(chosen.to));return true}
     return false;
   }
   initStockfish();
