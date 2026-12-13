@@ -45,7 +45,7 @@ button.active{outline:3px solid #f1c40f}
 .spawn-btn.active{border-color:#f1c40f;background:#555}
 .spawn-btn img{width:95%;height:95%;object-fit:contain;pointer-events:none}
 .page2-top{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:2px;flex:1;min-height:0}
-.page2-bottom{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:2px;flex:1;min-height:0}
+.page2-bottom{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:2px;flex:1;min-height:0}
 .bot-slot{background:#444;border:1px solid #555;border-radius:3px;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;position:relative;overflow:hidden;min-height:0}
 .bot-slot:active{transform:scale(.97)}
 .bot-slot.active{border-color:#f1c40f;background:#555}
@@ -127,9 +127,8 @@ const APP_VERSION='1.9.47';
 const isHost=location.hash==='#h';
 let fbReady=false,db=null;
 let board=Array(64).fill(null),blocked=new Set(),selected=null,currentTurn='w',gameOver=false,myColor=isHost?'w':'b',deleteMode=false,spawnMode=null,spawnColor='w',lastMove=null,enPassantTarget=null,castlingRights={wK:true,wQ:true,bK:true,bQ:true},chatOpen=false,lastMsgCount=0,unreadCount=0,moveHistory=[],lastUpdated=0;
-let botColors={},botMode=null,botThinking=false,botSkipTurn={w:false,b:false};
-const PURPLE_KNIGHT_SVG='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M30 85 L30 70 Q25 60 20 55 Q15 50 20 45 Q25 40 30 42 Q35 35 40 30 Q45 25 50 22 Q55 20 58 25 Q60 30 58 35 Q62 33 65 35 Q68 38 66 42 Q64 46 60 48 Q65 50 68 54 Q70 58 67 62 Q64 66 60 68 L60 85 Z" fill="%239b59b6" stroke="%236c3483" stroke-width="2"/><circle cx="50" cy="30" r="3" fill="%23fff"/><path d="M35 50 Q40 48 45 50" stroke="%236c3483" stroke-width="2" fill="none"/></svg>');
-const startBoard=()=>{board=Array(64).fill(null);gameOver=false;lastMove=null;enPassantTarget=null;castlingRights={wK:true,wQ:true,bK:true,bQ:true};moveHistory=[];botColors={};botThinking=false;botSkipTurn={w:false,b:false};board[0]='bR';board[1]='bN';board[2]='bB';board[3]='bQ';board[4]='bK';board[5]='bB';board[6]='bN';board[7]='bR';for(let i=8;i<16;i++)board[i]='bP';for(let i=48;i<56;i++)board[i]='wP';board[56]='wR';board[57]='wN';board[58]='wB';board[59]='wQ';board[60]='wK';board[61]='wB';board[62]='wN';board[63]='wR'};
+let botColors={},botMode=null,botThinking=false;
+const startBoard=()=>{board=Array(64).fill(null);gameOver=false;lastMove=null;enPassantTarget=null;castlingRights={wK:true,wQ:true,bK:true,bQ:true};moveHistory=[];botColors={};botThinking=false;board[0]='bR';board[1]='bN';board[2]='bB';board[3]='bQ';board[4]='bK';board[5]='bB';board[6]='bN';board[7]='bR';for(let i=8;i<16;i++)board[i]='bP';for(let i=48;i<56;i++)board[i]='wP';board[56]='wR';board[57]='wN';board[58]='wB';board[59]='wQ';board[60]='wK';board[61]='wB';board[62]='wN';board[63]='wR'};
 startBoard();
 const pieceFiles={'wP':'white_pawn.png','wR':'white_rook.png','wN':'white_knight.png','wB':'white_bishop.png','wQ':'white_qween.png','wK':'white_king.png','bP':'black_pawn.png','bR':'black_rook.png','bN':'black_knight.png','bB':'black_bishop.png','bQ':'black_qween.png','bK':'black_king.png','wCKING':'white_custom_king.png','wCQUEEN':'white_custom_queen.png','wCBISHOP':'white_custom_bishop.png','wCROOK':'white_custom_rook.png','wCKNIGHT':'white_custom_knight.png','wCPAWN':'white_pawn.png','bCKING':'black_custom_king.png','bCQUEEN':'black_custom_queen.png','bCBISHOP':'black_custom_bishop.png','bCROOK':'black_custom_rook.png','bCKNIGHT':'black_custom_knight.png','bCPAWN':'black_pawn.png'};
 const uniTxt={wK:'♔',wQ:'♕',wR:'♖',wB:'♗',wN:'♘',wP:'♙',bK:'♚',bQ:'♛',bR:'♜',bB:'♝',bN:'♞',bP:'♟',wCKING:'🚀',bCKING:'🚀',wCQUEEN:'👑',bCQUEEN:'👑',wCBISHOP:'🐉',bCBISHOP:'🐉',wCROOK:'💣',bCROOK:'💣',wCKNIGHT:'🐴',bCKNIGHT:'🐴',wCPAWN:'♙',bCPAWN:'♟'};
@@ -138,11 +137,10 @@ const pieceValue={P:1,N:3,B:3,R:5,Q:9,K:100,CPAWN:1,CKNIGHT:3,CBISHOP:3,CROOK:5,
 const bots=[
   {id:1,name:'Bot 1',elo:100,img:'bot1.png',skill:0,time:10},
   {id:2,name:'Bot 2',elo:400,img:'bot2.png',skill:3,time:50},
-  {id:3,name:'Bot 3',elo:1300,img:'bot3.png',skill:-1,time:200,eloUci:1320},
-  {id:4,name:'Bot 4',elo:2200,img:'bot4.png',skill:-1,time:500,eloUci:2200},
-  {id:5,name:'Bot 5',elo:3190,img:'bot5.png',skill:20,time:1500,eloUci:3190},
-  {id:6,name:'Worstfish',elo:-1,img:'bot6.png',skill:-1,time:500},
-  {id:7,name:'Purple Knight',elo:0,img:PURPLE_KNIGHT_SVG,skill:-1,time:0}
+{id:3,name:'Bot 3',elo:1200,img:'bot3.png',skill:1,time:200},
+{id:4,name:'Bot 4',elo:1600,img:'bot4.png',skill:-1,time:500,eloUci:1600},
+{id:5,name:'Bot 5',elo:3000,img:'bot5.png',skill:20,time:1500,eloUci:3000},
+{id:6,name:'Worstfish',elo:-1,img:'bot6.png',skill:-1,time:500}
 ];
 const croppedImages={};
 let stockfishWorker=null;
@@ -157,34 +155,9 @@ function boardToFEN(){let fen='';for(let r=0;r<8;r++){let empty=0;for(let c=0;c<
 function initStockfish(){if(!stockfishWorker){stockfishWorker=new Worker('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.0/stockfish.js');stockfishWorker.postMessage('uci');stockfishWorker.postMessage('isready')}}
 function evaluateBoard(tb){let s=0;for(let i=0;i<64;i++){if(tb[i]){const v=pieceValue[tb[i].slice(1)]||0;if(tb[i][0]==='w')s+=v;else s-=v}}return s}
 function getAllMoves(color,tb=board){const moves=[];for(let i=0;i<64;i++){if(tb[i]&&tb[i][0]===color){const m=getValidMoves(i);for(const mv of m)moves.push({from:i,to:mv})}}return moves}
-function getKnightMoves(index,tb=board){const p=tb[index];if(!p)return[];const row=Math.floor(index/8),cl=index%8;const moves=[];const knightMoves=[[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]];for(const[dr,dc]of knightMoves){const nr=row+dr,nc=cl+dc;if(isValid(nr,nc)){const ti=nr*8+nc;if(!tb[ti]||tb[ti][0]!==p[0])moves.push(ti)}}return moves}
-function purpleKnightMove(color){
-  const enemyColor=color==='w'?'b':'w';
-  const kingIdx=findKing(enemyColor,board);
-  if(kingIdx===-1)return false;
-  const kingRow=Math.floor(kingIdx/8),kingCol=kingIdx%8;
-  let bestMove=null,bestDist=Infinity;
-  for(let i=0;i<64;i++){
-    if(board[i]&&board[i][0]===color){
-      const moves=getKnightMoves(i);
-      for(const mv of moves){
-        const mvRow=Math.floor(mv/8),mvCol=mv%8;
-        const dist=Math.abs(mvRow-kingRow)+Math.abs(mvCol-kingCol);
-        if(dist<bestDist){bestDist=dist;bestMove={from:i,to:mv}}
-      }
-    }
-  }
-  if(bestMove){selected=bestMove.from;onSquareClick(bestMove.to);setTechMsg('🐴 Purple Knight: '+squareName(bestMove.from)+'→'+squareName(bestMove.to));return true}
-  return false;
-}
 function botMoveForColor(botId,color){
   const bot=bots.find(b=>b.id===botId);
   if(!bot)return false;
-  if(botId===7){
-    if(botSkipTurn[color]){botSkipTurn[color]=false;return false}
-    botSkipTurn[color]=true;
-    return purpleKnightMove(color);
-  }
   const moves=getAllMoves(color);
   if(moves.length===0)return false;
   if(botId===6){
