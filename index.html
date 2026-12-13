@@ -123,7 +123,7 @@ button.active{outline:3px solid #f1c40f}
 <div class="chat-section"><div class="moves-header">💬 Чат</div><div class="chat-messages" id="chatMessages"></div><div class="chat-input-area"><input type="text" class="chat-input" id="chatInput" placeholder="Сообщение..." maxlength="200" aria-label="Сообщение"><button class="chat-send" id="chatSend">➤</button></div></div>
 </div>
 <script>
-const APP_VERSION='1.9.47';
+const APP_VERSION='1.9.48';
 const isHost=location.hash==='#h';
 let fbReady=false,db=null;
 let board=Array(64).fill(null),blocked=new Set(),selected=null,currentTurn='w',gameOver=false,myColor=isHost?'w':'b',deleteMode=false,spawnMode=null,spawnColor='w',lastMove=null,enPassantTarget=null,castlingRights={wK:true,wQ:true,bK:true,bQ:true},chatOpen=false,lastMsgCount=0,unreadCount=0,moveHistory=[],boardSnapshots=[],lastUpdated=0;
@@ -189,12 +189,19 @@ function botMoveForColor(botId,color){
           done(score==null?0:score);
         }
       };
-      const fallT=setTimeout(()=>{done(evaluateBoard(tb)*(enemy==='w'?1:-1))},400);
+      const fallT=setTimeout(()=>{done(evaluateBoard(tb)*(enemy==='w'?1:-1))},600);
       stockfishWorker.addEventListener('message',handler);
-      try{stockfishWorker.postMessage('position fen '+fen);stockfishWorker.postMessage('go movetime 90')}catch(e){done(evaluateBoard(tb)*(enemy==='w'?1:-1))}
+      try{stockfishWorker.postMessage('position fen '+fen);stockfishWorker.postMessage('go movetime 140')}catch(e){done(evaluateBoard(tb)*(enemy==='w'?1:-1))}
     });
     const run=async()=>{
       try{
+      await new Promise((res)=>{
+        let ok=false;
+        const h=(e)=>{if(String(e.data)==='readyok'){ok=true;stockfishWorker.removeEventListener('message',h);res()}};
+        stockfishWorker.addEventListener('message',h);
+        try{stockfishWorker.postMessage('isready')}catch(e){res()}
+        setTimeout(()=>{if(!ok){try{stockfishWorker.removeEventListener('message',h)}catch(e){};res()}},2000);
+      });
       const ranked=[];
       for(const mv of moves){
         const tb=board.slice();
@@ -205,8 +212,8 @@ function botMoveForColor(botId,color){
         ranked.push({mv,score:s,capture:board[mv.to]!==null,check});
       }
       ranked.sort((a,b)=>b.score-a.score);
-      const worstScore=ranked[0].score;
-      const worstList=ranked.filter(x=>Math.abs(x.score-worstScore)<=2);
+      const maxS=ranked[0].score;
+      let worstList=ranked.filter(x=>x.score>=maxS);
       let candidates=worstList.filter(x=>!x.capture&&!x.check);
       if(candidates.length===0)candidates=worstList.filter(x=>x.check);
       if(candidates.length===0)candidates=worstList;
