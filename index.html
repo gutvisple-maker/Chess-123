@@ -161,27 +161,62 @@ function botMoveForColor(botId,color){
   const moves=getAllMoves(color);
   if(moves.length===0)return false;
   if(botId===6){
+    initStockfish();
     const enemy=color==='w'?'b':'w';
-    const evalFor=(tb,who)=>{const s=evaluateBoard(tb);return who==='w'?s:-s};
-    const worstMoves=[];
-    let worstEval=-Infinity;
-    const isCapture=(m)=>board[m.to]!==null;
-    for(const move of moves){
+    const fenOf=(tb,who,cast,ep)=>{
+      let f='';
+      for(let r=0;r<8;r++){let e=0;for(let c=0;c<8;c++){const idx=r*8+c;const p=tb[idx];if(!p){e++}else{if(e>0){f+=e;e=0}const pc=p.slice(1);const co=p[0];let ch=pc==='P'?'P':pc==='N'?'N':pc==='B'?'B':pc==='R'?'R':pc==='Q'?'Q':'K';if(co==='b')ch=ch.toLowerCase();f+=ch}}if(e>0)f+=e;if(r<7)f+='/'}
+      f+=' '+(who==='w'?'w':'b')+' '+(cast.wK?'K':'')+(cast.wQ?'Q':'')+(cast.bK?'k':'')+(cast.bQ?'q':'')+(((cast.wK||cast.wQ||cast.bK||cast.bQ)?'':'')===''&&!(cast.wK||cast.wQ||cast.bK||cast.bQ)?'-':'')+' '+(ep!=null?squareName(ep):'-')+' 0 1';
+      return f;
+    };
+    const evalMove=(mv)=>new Promise(res=>{
       const tb=board.slice();
-      tb[move.to]=tb[move.from];tb[move.from]=null;
-      if(move.from+''&&(board[move.from]==='wP'||board[move.from]==='bP')&&Math.floor(move.to/8)===(board[move.from][0]==='w'?0:7))tb[move.to]=board[move.from][0]+'Q';
-      const isCheck=isKingInCheck(enemy,tb);
-      const score=evalFor(tb,enemy);
-      if(score>worstEval+0.5){worstEval=score;worstMoves.length=0}
-      if(Math.abs(score-worstEval)<=0.5)worstMoves.push({...move,capture:isCapture(move),check:isCheck});
-    }
-    const other=worstMoves.filter(m=>!m.capture&&!m.check);
-    const checks=worstMoves.filter(m=>m.check);
-    const captures=worstMoves.filter(m=>m.capture);
-    const pick=(arr)=>arr[Math.floor(Math.random()*arr.length)];
-    const chosen=pick(other.length?other:(checks.length?checks:captures));
-    if(chosen){selected=chosen.from;onSquareClick(chosen.to);setTechMsg('🤖 Worstfish ('+(color==='w'?'белые':'чёрные')+'): '+squareName(chosen.from)+'→'+squareName(chosen.to));return true}
-    return false;
+      tb[mv.to]=tb[mv.from];tb[mv.from]=null;
+      if((board[mv.from]==='wP'||board[mv.from]==='bP')&&Math.floor(mv.to/8)===(board[mv.from][0]==='w'?0:7))tb[mv.to]=board[mv.from][0]+'Q';
+      const cast=castlingRights;
+      const ep=null;
+      const fen=fenOf(tb,enemy,cast,ep);
+      let score=null;
+      const done=(v)=>{clearTimeout(fallT);try{stockfishWorker.removeEventListener('message',handler)}catch(e){};res(v)};
+      const handler=(e)=>{
+        const d=String(e.data);
+        if(score!==null)return;
+        if(d.startsWith('info')){
+          const m=d.match(/score cp (-?\d+)/);
+          if(m)score=parseInt(m[1]);
+        }
+        if(d.startsWith('bestmove')){
+          done(score==null?0:score);
+        }
+      };
+      const fallT=setTimeout(()=>{done(evaluateBoard(tb)*(enemy==='w'?1:-1))},400);
+      stockfishWorker.addEventListener('message',handler);
+      try{stockfishWorker.postMessage('position fen '+fen);stockfishWorker.postMessage('go movetime 90')}catch(e){done(evaluateBoard(tb)*(enemy==='w'?1:-1))}
+    });
+    const run=async()=>{
+      try{
+      const ranked=[];
+      for(const mv of moves){
+        const tb=board.slice();
+        tb[mv.to]=tb[mv.from];tb[mv.from]=null;
+        if((board[mv.from]==='wP'||board[mv.from]==='bP')&&Math.floor(mv.to/8)===(board[mv.from][0]==='w'?0:7))tb[mv.to]=board[mv.from][0]+'Q';
+        const check=isKingInCheck(enemy,tb);
+        const s=await evalMove(mv);
+        ranked.push({mv,score:s,capture:board[mv.to]!==null,check});
+      }
+      ranked.sort((a,b)=>b.score-a.score);
+      const worstScore=ranked[0].score;
+      const worstList=ranked.filter(x=>Math.abs(x.score-worstScore)<=2);
+      let candidates=worstList.filter(x=>!x.capture&&!x.check);
+      if(candidates.length===0)candidates=worstList.filter(x=>x.check);
+      if(candidates.length===0)candidates=worstList;
+      const chosen=candidates[Math.floor(Math.random()*candidates.length)];
+      if(chosen){selected=chosen.mv.from;onSquareClick(chosen.mv.to);setTechMsg('🤖 Worstfish ('+(color==='w'?'белые':'чёрные')+'): '+squareName(chosen.mv.from)+'→'+squareName(chosen.mv.to))}
+      botThinking=false;
+      }catch(e){console.error('Worstfish err',e);botThinking=false}
+    };
+    run();
+    return true;
   }
   initStockfish();
   const fen=boardToFEN();
