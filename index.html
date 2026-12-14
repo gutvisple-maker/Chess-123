@@ -123,7 +123,7 @@ button.active{outline:3px solid #f1c40f}
 <div class="chat-section"><div class="moves-header">💬 Чат</div><div class="chat-messages" id="chatMessages"></div><div class="chat-input-area"><input type="text" class="chat-input" id="chatInput" placeholder="Сообщение..." maxlength="200" aria-label="Сообщение"><button class="chat-send" id="chatSend">➤</button></div></div>
 </div>
 <script>
-const APP_VERSION='1.9.48';
+const APP_VERSION='1.9.49';
 const isHost=location.hash==='#h';
 let fbReady=false,db=null;
 let board=Array(64).fill(null),blocked=new Set(),selected=null,currentTurn='w',gameOver=false,myColor=isHost?'w':'b',deleteMode=false,spawnMode=null,spawnColor='w',lastMove=null,enPassantTarget=null,castlingRights={wK:true,wQ:true,bK:true,bQ:true},chatOpen=false,lastMsgCount=0,unreadCount=0,moveHistory=[],boardSnapshots=[],lastUpdated=0;
@@ -176,22 +176,23 @@ function botMoveForColor(botId,color){
       const cast=castlingRights;
       const ep=null;
       const fen=fenOf(tb,enemy,cast,ep);
-      let score=null;
-      const done=(v)=>{clearTimeout(fallT);try{stockfishWorker.removeEventListener('message',handler)}catch(e){};res(v)};
+      let score=null,resolved=false;
+      const fallback=()=>evaluateBoard(tb)*(enemy==='w'?1:-1)-0.35;
+      const done=(v)=>{if(resolved)return;resolved=true;res(v)};
       const handler=(e)=>{
         const d=String(e.data);
-        if(score!==null)return;
-        if(d.startsWith('info')){
-          const m=d.match(/score cp (-?\d+)/);
-          if(m)score=parseInt(m[1]);
-        }
         if(d.startsWith('bestmove')){
-          done(score==null?0:score);
+          done(score===null?0:score);
+          return;
+        }
+        if(score===null&&d.indexOf('score cp ')!==-1){
+          const m=d.match(/score cp (-?\d+)/);
+          if(m&&score===null)score=parseInt(m[1]);
         }
       };
-      const fallT=setTimeout(()=>{done(evaluateBoard(tb)*(enemy==='w'?1:-1))},600);
+      const waitT=setTimeout(()=>{done(fallback())},700);
       stockfishWorker.addEventListener('message',handler);
-      try{stockfishWorker.postMessage('position fen '+fen);stockfishWorker.postMessage('go movetime 140')}catch(e){done(evaluateBoard(tb)*(enemy==='w'?1:-1))}
+      try{stockfishWorker.postMessage('position fen '+fen);stockfishWorker.postMessage('go movetime 90')}catch(e){done(fallback())}
     });
     const run=async()=>{
       try{
@@ -200,7 +201,7 @@ function botMoveForColor(botId,color){
         const h=(e)=>{if(String(e.data)==='readyok'){ok=true;stockfishWorker.removeEventListener('message',h);res()}};
         stockfishWorker.addEventListener('message',h);
         try{stockfishWorker.postMessage('isready')}catch(e){res()}
-        setTimeout(()=>{if(!ok){try{stockfishWorker.removeEventListener('message',h)}catch(e){};res()}},2000);
+        setTimeout(()=>{if(!ok){try{stockfishWorker.removeEventListener('message',h)}catch(e){};res()}},1200);
       });
       const ranked=[];
       for(const mv of moves){
