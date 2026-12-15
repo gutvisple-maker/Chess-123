@@ -13,7 +13,7 @@ body{font-family:sans-serif;background:#1a1a1a;color:#eee;margin:0;padding:0;dis
 .captured-list{width:26px;display:flex;flex-direction:column;align-items:center;gap:1px}
 .cap-chip{width:26px;height:20px;border-radius:3px;background:#2c2c2c;border:1px solid #555;display:flex;align-items:center;justify-content:center;position:relative;font-size:15px;line-height:1}
 .cap-chip .cap-num{position:absolute;bottom:-2px;right:-2px;background:#1a1a1a;color:#f1c40f;font-size:8px;width:12px;height:12px;border-radius:50%;display:flex;align-items:center;justify-content:center;line-height:1}
-.mat-diff{position:absolute;right:4px;top:42px;background:rgba(0,0,0,.8);border:1px solid #f1c40f;border-radius:8px;color:#f1c40f;font-size:11px;font-weight:bold;padding:2px 6px;z-index:7;white-space:nowrap;pointer-events:none}
+.mat-diff{position:absolute;right:4px;background:rgba(0,0,0,.8);border:1px solid #f1c40f;border-radius:8px;color:#f1c40f;font-size:11px;font-weight:bold;padding:2px 6px;z-index:7;white-space:nowrap;pointer-events:none}
 #board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;border:4px solid #444;background:#333}
 #board.flipped{transform:rotate(180deg)}
 #board.flipped .piece-img,#board.flipped .move-dot,#board.flipped .piece-txt,#board.flipped .bot-icon{transform:rotate(180deg)}
@@ -130,7 +130,7 @@ button.active{outline:3px solid #f1c40f}
 <div class="chat-section"><div class="moves-header">💬 Чат</div><div class="chat-messages" id="chatMessages"></div><div class="chat-input-area"><input type="text" class="chat-input" id="chatInput" placeholder="Сообщение..." maxlength="200" aria-label="Сообщение"><button class="chat-send" id="chatSend">➤</button></div></div>
 </div>
 <script>
-const APP_VERSION='1.9.51';
+const APP_VERSION='1.9.52';
 const isHost=location.hash==='#h';
 let fbReady=false,db=null;
 let board=Array(64).fill(null),blocked=new Set(),selected=null,currentTurn='w',gameOver=false,myColor=isHost?'w':'b',deleteMode=false,spawnMode=null,spawnColor='w',lastMove=null,enPassantTarget=null,castlingRights={wK:true,wQ:true,bK:true,bQ:true},chatOpen=false,lastMsgCount=0,unreadCount=0,moveHistory=[],boardSnapshots=[],lastUpdated=0;
@@ -355,8 +355,11 @@ function updateCaptured(){
   for(const t in capValW)wMat+=capValW[t];
   for(const t in capValB)bMat+=capValB[t];
   const diff=wMat-bMat;
-  if(diff===0){md.style.display='none';md.textContent=''}
-  else{md.style.display='block';md.textContent=(diff>0?('+'+diff+' ♔'):('+'+(-diff)+' ♚'));}
+  if(diff===0){md.style.display='none';md.textContent='';return}
+  md.style.display='block';
+  md.style.top='';md.style.bottom='';
+  if(diff>0){md.style.top='42px';md.textContent='+'+diff+' ♔'}
+  else{md.style.bottom='42px';md.textContent='+'+(-diff)+' ♚'}
 }
 function canSelectPiece(p){if(!p)return false;if(p[0]!==currentTurn)return false;if(isHost)return true;return p[0]===myColor}
 function explode5x5(centerIdx,excludeIdx){const cr=Math.floor(centerIdx/8),cc=centerIdx%8;let exploded=0;for(let dr=-2;dr<=2;dr++){for(let dc=-2;dc<=2;dc++){const r=cr+dr,c=cc+dc;if(isValid(r,c)){const ti=r*8+c;if(ti!==excludeIdx&&board[ti]){board[ti]=null;exploded++}}}}return exploded}
