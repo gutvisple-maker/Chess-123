@@ -71,7 +71,9 @@ button.active{outline:3px solid #f1c40f}
 .chat-panel.open{right:0}
 .chat-header{padding:10px;background:#333;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #555}
 .chat-header h3{margin:0;font-size:14px}
-.chat-close{background:none;border:none;color:#fff;font-size:22px;cursor:pointer}
+.chat-close{background:none;border:none;color:#fff;font-size:22px;cursor:pointer;flex:0 0 auto}
+.hints-toggle{flex:0 0 auto;margin:6px 10px 0;padding:8px;border-radius:6px;background:#27ae60;color:#fff;border:none;font-size:12px;font-weight:bold;cursor:pointer}
+.hints-toggle.off{background:#555}
 .moves-section{flex:0 0 30%;display:flex;flex-direction:column;border-bottom:2px solid #555;min-height:0;overflow:hidden}
 .moves-header{padding:5px 10px;background:#3a3a3a;font-size:11px;font-weight:bold;color:#f1c40f;border-bottom:1px solid #555}
 .moves-list{flex:1;overflow-y:auto;padding:3px;font-family:monospace;font-size:10px}
@@ -126,6 +128,7 @@ button.active{outline:3px solid #f1c40f}
 </div>
 <div id="chatPanel" class="chat-panel">
 <div class="chat-header"><h3>📋 Партия</h3><button class="chat-close" id="chatClose">✕</button></div>
+<button class="hints-toggle" id="hintsToggle">💡 Подсказки: вкл</button>
 <div class="moves-section"><div class="moves-header">♟ Нотация</div><div class="moves-list" id="movesList"><div style="color:#888;text-align:center;padding:16px">Пока нет ходов</div></div></div>
 <div class="chat-section"><div class="moves-header">💬 Чат</div><div class="chat-messages" id="chatMessages"></div><div class="chat-input-area"><input type="text" class="chat-input" id="chatInput" placeholder="Сообщение..." maxlength="200" aria-label="Сообщение"><button class="chat-send" id="chatSend">➤</button></div></div>
 </div>
@@ -135,6 +138,7 @@ const isHost=location.hash==='#h';
 let fbReady=false,db=null;
 let board=Array(64).fill(null),blocked=new Set(),selected=null,currentTurn='w',gameOver=false,myColor=isHost?'w':'b',deleteMode=false,spawnMode=null,spawnColor='w',lastMove=null,enPassantTarget=null,castlingRights={wK:true,wQ:true,bK:true,bQ:true},chatOpen=false,lastMsgCount=0,unreadCount=0,moveHistory=[],boardSnapshots=[],lastUpdated=0;
 let botColors={},botMode=null,botThinking=false;
+let hintsOn=true;try{hintsOn=localStorage.getItem('chessHints')!=='0'}catch(e){}
 const startBoard=()=>{board=Array(64).fill(null);gameOver=false;lastMove=null;enPassantTarget=null;castlingRights={wK:true,wQ:true,bK:true,bQ:true};moveHistory=[];boardSnapshots=[];botColors={};botThinking=false;board[0]='bR';board[1]='bN';board[2]='bB';board[3]='bQ';board[4]='bK';board[5]='bB';board[6]='bN';board[7]='bR';for(let i=8;i<16;i++)board[i]='bP';for(let i=48;i<56;i++)board[i]='wP';board[56]='wR';board[57]='wN';board[58]='wB';board[59]='wQ';board[60]='wK';board[61]='wB';board[62]='wN';board[63]='wR'};
 startBoard();
 const pieceFiles={'wP':'white_pawn.png','wR':'white_rook.png','wN':'white_knight.png','wB':'white_bishop.png','wQ':'white_qween.png','wK':'white_king.png','bP':'black_pawn.png','bR':'black_rook.png','bN':'black_knight.png','bB':'black_bishop.png','bQ':'black_qween.png','bK':'black_king.png','wCKING':'white_custom_king.png','wCQUEEN':'white_custom_queen.png','wCBISHOP':'white_custom_bishop.png','wCROOK':'white_custom_rook.png','wCKNIGHT':'white_custom_knight.png','wCPAWN':'white_pawn.png','bCKING':'black_custom_king.png','bCQUEEN':'black_custom_queen.png','bCBISHOP':'black_custom_bishop.png','bCROOK':'black_custom_rook.png','bCKNIGHT':'black_custom_knight.png','bCPAWN':'black_pawn.png'};
@@ -306,7 +310,7 @@ function render(){
     if(i===ci)sq.classList.add('check');
     if(i===lmFrom)sq.classList.add('last-from');
     if(i===lmTo)sq.classList.add('last-to');
-    if(pm.includes(i)){const d=document.createElement('div');d.className='move-dot'+(board[i]?' capture':'');sq.appendChild(d)}
+    if(hintsOn&&pm.includes(i)){const d=document.createElement('div');d.className='move-dot'+(board[i]?' capture':'');sq.appendChild(d)}
     try{
       if(board[i]){
         const key=board[i];
@@ -408,6 +412,10 @@ document.getElementById('chatInput').addEventListener('keypress',e=>{if(e.key===
 const chatPanel=document.getElementById('chatPanel'),chatToggle=document.getElementById('chatToggle');
 chatToggle.onclick=()=>{chatOpen=!chatOpen;chatPanel.classList.toggle('open',chatOpen);if(chatOpen){unreadCount=0;chatBadge.style.display='none'}};
 document.getElementById('chatClose').onclick=()=>{chatOpen=false;chatPanel.classList.remove('open')};
+const hintsToggle=document.getElementById('hintsToggle');
+function updateHintsBtn(){if(!hintsToggle)return;hintsToggle.textContent=hintsOn?'💡 Подсказки: вкл':'💡 Подсказки: выкл';hintsToggle.classList.toggle('off',!hintsOn)}
+if(hintsToggle)hintsToggle.onclick=()=>{hintsOn=!hintsOn;try{localStorage.setItem('chessHints',hintsOn?'1':'0')}catch(e){}updateHintsBtn();render()};
+updateHintsBtn();
 const btnDel=document.getElementById('btnDel'),btnSide=document.getElementById('btnSide'),btnReset=document.getElementById('btnReset'),btnUndo=document.getElementById('btnUndo'),spawnWrapper=document.getElementById('spawnWrapper'),spawnColorBtn=document.getElementById('spawnColorBtn'),spawnToggle=document.getElementById('spawnToggle');
 let slideOpen=false;
 function updateSideButton(){btnSide.textContent=myColor==='w'?'🔄 Белые':'🔄 Чёрные'}
