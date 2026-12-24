@@ -8,6 +8,7 @@
 *{box-sizing:border-box}
 body{font-family:sans-serif;background:#1a1a1a;color:#eee;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;min-height:100vh}
 .board-container{width:100%;max-width:440px;position:relative;padding-right:38px}
+#hintSvg{position:absolute;left:0;top:0;width:calc(100% - 38px);aspect-ratio:1/1;pointer-events:none;z-index:8;overflow:visible}
 .captured-col{position:absolute;right:4px;top:0;bottom:0;width:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;z-index:6;pointer-events:none}
 .captured-row{width:100%;display:flex;flex-direction:column;align-items:center;gap:2px}
 .captured-list{width:26px;display:flex;flex-direction:column;align-items:center;gap:1px}
@@ -96,6 +97,13 @@ button.active{outline:3px solid #f1c40f}
 <body>
 <div class="board-container">
 <div id="board"></div>
+<svg id="hintSvg" viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true">
+<defs>
+<marker id="hintArrowG" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2ecc71"/></marker>
+<marker id="hintArrowB" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3498db"/></marker>
+</defs>
+<g id="hintArrows"></g>
+</svg>
 <div class="chat-toggle" id="chatToggle" aria-label="Открыть панель партии и чата">‹<span class="chat-badge" id="chatBadge">0</span></div>
 <div class="captured-col" id="capturedCol"><div class="mat-diff" id="matDiff"></div><div class="captured-row"><div class="captured-list" id="whiteCaptured"></div></div><div class="captured-row"><div class="captured-list" id="blackCaptured"></div></div></div>
 </div>
@@ -291,7 +299,7 @@ function tryBotTurns(){
 const statusGameEl=document.getElementById('statusGame'),statusTechEl=document.getElementById('statusTech');
 function setTechMsg(msg){statusTechEl.textContent=msg}
 const boardEl=document.getElementById('board');
-function updateBoardOrientation(){if(myColor==='b')boardEl.classList.add('flipped');else boardEl.classList.remove('flipped')}
+function updateBoardOrientation(){if(myColor==='b')boardEl.classList.add('flipped');else boardEl.classList.remove('flipped');if(lastHints.length)drawHintArrows(lastHints)}
 function render(){
   if(!boardEl)return;
   boardEl.innerHTML='';
@@ -310,7 +318,7 @@ function render(){
     if(i===ci)sq.classList.add('check');
     if(i===lmFrom)sq.classList.add('last-from');
     if(i===lmTo)sq.classList.add('last-to');
-    if(hintsOn&&pm.includes(i)){const d=document.createElement('div');d.className='move-dot'+(board[i]?' capture':'');sq.appendChild(d)}
+    if(pm.includes(i)){const d=document.createElement('div');d.className='move-dot'+(board[i]?' capture':'');sq.appendChild(d)}
     try{
       if(board[i]){
         const key=board[i];
@@ -328,6 +336,7 @@ function render(){
     boardEl.appendChild(sq);
   }
   try{updateCaptured()}catch(e){}
+  try{scheduleHints()}catch(e){}
 }
 const startCounts={P:8,N:2,B:2,R:2,Q:1,K:1};
 function countBoard(tb){
@@ -406,6 +415,93 @@ function connectToRoom(){
   }catch(e){}
 }
 function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+let hintTimer=null,hintFen='',hintToken=0,lastHints=[];
+function clearHintArrows(){lastHints=[];const g=document.getElementById('hintArrows');if(g)g.innerHTML=''}
+function scheduleHints(){
+  if(!hintsOn||gameOver||botThinking||botColors[currentTurn]){clearTimeout(hintTimer);hintFen='';hintToken++;clearHintArrows();return}
+  const fen=boardToFEN();
+  if(fen===hintFen)return;
+  clearTimeout(hintTimer);
+  hintFen=fen;
+  hintTimer=setTimeout(()=>runHints(fen),300);
+}
+function isSacrificeMove(from,to){
+  const piece=board[from];if(!piece)return false;
+  const tb=board.slice();tb[to]=piece;tb[from]=null;
+  const opp=piece[0]==='w'?'b':'w';
+  const val=pieceValue[piece.slice(1)]||0;
+  for(let i=0;i<64;i++){
+    if(tb[i]&&tb[i][0]===opp){
+      if(getRawMoves(i,tb,true,true).includes(to)){
+        const av=pieceValue[tb[i].slice(1)]||0;
+        if(av>0&&av<val)return true;
+      }
+    }
+  }
+  return false;
+}
+function drawHintArrows(hints){
+  lastHints=hints||[];
+  const g=document.getElementById('hintArrows');if(!g)return;g.innerHTML='';
+  const ns='http://www.w3.org/2000/svg';
+  const flip=myColor==='b';
+  const pt=(idx)=>{let r=Math.floor(idx/8),c=idx%8;if(flip){r=7-r;c=7-c}return {x:c+0.5,y:r+0.5}};
+  hints.forEach(h=>{
+    const a=pt(h.from),b=pt(h.to);
+    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(!len)return;
+    const ux=dx/len,uy=dy/len;
+    const ln=document.createElementNS(ns,'line');
+    ln.setAttribute('x1',a.x+ux*0.18);ln.setAttribute('y1',a.y+uy*0.18);
+    ln.setAttribute('x2',b.x-ux*0.42);ln.setAttribute('y2',b.y-uy*0.42);
+    ln.setAttribute('stroke',h.color==='blue'?'#3498db':'#2ecc71');
+    ln.setAttribute('stroke-width','0.14');ln.setAttribute('stroke-linecap','round');ln.setAttribute('opacity','0.9');
+    ln.setAttribute('marker-end',h.color==='blue'?'url(#hintArrowB)':'url(#hintArrowG)');
+    g.appendChild(ln);
+  });
+}
+function runHints(fen){
+  if(!hintsOn)return;
+  let worker=stockfishWorker;
+  try{if(!worker){initStockfish();worker=stockfishWorker}}catch(e){}
+  if(!worker)return;
+  const token=++hintToken;let done=false;const pvMap={};
+  const parseMv=(s)=>{if(!s||s.length<4)return null;const fc='abcdefgh'.indexOf(s[0]),fr=8-parseInt(s[1]),tc='abcdefgh'.indexOf(s[2]),tr=8-parseInt(s[3]);if(fc<0||tc<0||tr<0||tr>7||fr<0||fr>7)return null;return {from:fr*8+fc,to:tr*8+tc}};
+  const finish=()=>{
+    if(done)return;done=true;
+    try{worker.removeEventListener('message',onMsg)}catch(e){}
+    if(token!==hintToken)return;
+    const entries=Object.values(pvMap).sort((a,b)=>a.multipv-b.multipv);
+    if(!entries.length){clearHintArrows();return}
+    const best=entries[0],bestMv=parseMv(best.mv),hints=[];
+    const closeEnough=(c)=>{
+      if(!c)return false;
+      if(best.scoreType==='mate'||c.scoreType==='mate')return c.scoreType===best.scoreType;
+      return (best.score-c.score)<=60;
+    };
+    if(bestMv){const sac=isSacrificeMove(bestMv.from,bestMv.to);hints.push({from:bestMv.from,to:bestMv.to,color:sac?'blue':'green'})}
+    for(let i=1;i<entries.length;i++){
+      const e=entries[i];if(e.multipv>3)continue;
+      const mv=parseMv(e.mv);if(!mv)continue;
+      if(closeEnough(e)&&isSacrificeMove(mv.from,mv.to)&&!(bestMv&&bestMv.from===mv.from&&bestMv.to===mv.to))hints.push({from:mv.from,to:mv.to,color:'blue'});
+    }
+    drawHintArrows(hints);
+  };
+  const onMsg=(e)=>{
+    if(token!==hintToken)return;
+    const d=String(e.data||'');
+    if(d.indexOf('info')===0){
+      const mp=d.match(/multipv (\d+)/),sc=d.match(/score (cp|mate) (-?\d+)/),pv=d.match(/ pv ([a-h][1-8][a-h][1-8])/);
+      if(mp&&sc&&pv&&d.indexOf('lowerbound')===-1&&d.indexOf('upperbound')===-1){pvMap[mp[1]]={multipv:+mp[1],scoreType:sc[1],score:+sc[2],mv:pv[1]}}
+    }else if(d.indexOf('bestmove')===0){finish()}
+  };
+  try{worker.addEventListener('message',onMsg)}catch(e){}
+  try{
+    worker.postMessage('setoption name MultiPV value 3');
+    worker.postMessage('position fen '+fen);
+    worker.postMessage('go movetime 300');
+  }catch(e){finish();return}
+  setTimeout(finish,3000);
+}
 function sendChat(){if(!db)return;const inp=document.getElementById('chatInput');const text=inp.value.trim();if(!text)return;db.ref('rooms/default/chat').push({text:text,role:isHost?'host':'guest',hostColor:myColor,time:Date.now()});inp.value=''}
 document.getElementById('chatSend').onclick=sendChat;
 document.getElementById('chatInput').addEventListener('keypress',e=>{if(e.key==='Enter')sendChat()});
