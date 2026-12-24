@@ -421,24 +421,32 @@ function scheduleHints(){
   if(!hintsOn||gameOver||botThinking||botColors[currentTurn]){clearTimeout(hintTimer);hintFen='';hintToken++;clearHintArrows();return}
   const fen=boardToFEN();
   if(fen===hintFen)return;
-  clearTimeout(hintTimer);
-  hintFen=fen;
+  clearTimeout(hintTimer);hintToken++;hintFen=fen;clearHintArrows();
   hintTimer=setTimeout(()=>runHints(fen),300);
 }
 function isSacrificeMove(from,to){
   const piece=board[from];if(!piece)return false;
-  const tb=board.slice();tb[to]=piece;tb[from]=null;
-  const opp=piece[0]==='w'?'b':'w';
+  const myCol=piece[0],opp=myCol==='w'?'b':'w';
   const val=pieceValue[piece.slice(1)]||0;
+  const tb=board.slice();tb[to]=piece;tb[from]=null;
+  let attacked=false,cheaper=false;
   for(let i=0;i<64;i++){
-    if(tb[i]&&tb[i][0]===opp){
-      if(getRawMoves(i,tb,true,true).includes(to)){
-        const av=pieceValue[tb[i].slice(1)]||0;
-        if(av>0&&av<val)return true;
-      }
+    const p=tb[i];if(p&&p[0]===opp&&getRawMoves(i,tb,true,true).includes(to)){
+      attacked=true;
+      const av=pieceValue[p.slice(1)]||0;
+      if(av>0&&av<val)cheaper=true;
     }
   }
-  return false;
+  if(!attacked)return false;
+  if(cheaper)return true;
+  const te=board.slice();te[from]=null;
+  for(let i=0;i<64;i++){
+    const p=te[i];if(!p||p[0]!==myCol)continue;
+    if(getRawMoves(i,te,true,true).includes(to))return false;
+    const t=p.slice(1);
+    if(t==='P'||t==='CPAWN'){const r=Math.floor(i/8),c=i%8;if(r+(myCol==='w'?-1:1)===Math.floor(to/8)&&Math.abs(c-(to%8))===1)return false}
+  }
+  return true;
 }
 function drawHintArrows(hints){
   lastHints=hints||[];
