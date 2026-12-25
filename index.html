@@ -418,13 +418,15 @@ function connectToRoom(){
 function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 let hintTimer=null,hintFen='',hintToken=0,lastHints=[];
 function clearHintArrows(){lastHints=[];const g=document.getElementById('hintArrows');if(g)g.innerHTML=''}
-function scheduleHints(){
+function scheduleHints(force){
   if(!hintsOn||!isHost||gameOver||botThinking||botColors[currentTurn]){clearTimeout(hintTimer);hintFen='';hintToken++;clearHintArrows();return}
   const fen=boardToFEN();
-  if(fen===hintFen)return;
-  clearTimeout(hintTimer);hintToken++;hintFen=fen;clearHintArrows();
+  if(!force&&fen===hintFen)return;
+  clearTimeout(hintTimer);hintToken++;
+  if(fen!==hintFen)clearHintArrows();
+  hintFen=fen;
   const ef=engineFen();
-  hintTimer=setTimeout(()=>runHints(ef),300);
+  hintTimer=setTimeout(()=>runHints(ef),force?0:300);
 }
 function seeRec(tb,to,side,depth){
   if(depth>12)return 0;
@@ -480,7 +482,7 @@ function runHints(fen){
     const best=entries[0],bestVal=mvVal(best),bestMv=parseMv(best.mv),hints=[];
     if(!bestMv)return hints;
     const sacGain=sacMaterialGain(bestMv.from,bestMv.to);
-    const brilliant=sacGain>=2&&bestVal>=0;
+    const brilliant=sacGain>=2&&bestVal>=0&&(best.depth||0)>=8;
     hints.push({from:bestMv.from,to:bestMv.to,color:brilliant?'blue':'green'});
     return hints;
   };
@@ -502,15 +504,16 @@ function runHints(fen){
     if(token!==hintToken)return;
     if(!Object.keys(pvMap).length){clearHintArrows();return}
     update();
+    setTimeout(()=>{if(token===hintToken&&hintsOn&&isHost&&!gameOver&&!botThinking&&!botColors[currentTurn])scheduleHints(true)},1000);
   };
   const onMsg=(e)=>{
     if(token!==hintToken)return;
     const d=String(e.data||'');
     if(d.indexOf('info')===0){
-      const mp=d.match(/multipv (\d+)/),sc=d.match(/score (cp|mate) (-?\d+)/),pv=d.match(/ pv ([a-h][1-8][a-h][1-8])/);
+      const mp=d.match(/multipv (\d+)/),sc=d.match(/score (cp|mate) (-?\d+)/),pv=d.match(/ pv ([a-h][1-8][a-h][1-8])/),dep=d.match(/depth (\d+)/);
       if(sc&&pv&&d.indexOf('lowerbound')===-1&&d.indexOf('upperbound')===-1){
         const idx=mp?+mp[1]:1;
-        pvMap[idx]={multipv:idx,scoreType:sc[1],score:+sc[2],mv:pv[1]};
+        pvMap[idx]={multipv:idx,scoreType:sc[1],score:+sc[2],mv:pv[1],depth:dep?+dep[1]:0};
         if(!firstScore[pv[1]])firstScore[pv[1]]={scoreType:sc[1],score:+sc[2]};
         scheduleUpdate();
       }
@@ -518,11 +521,11 @@ function runHints(fen){
   };
   try{worker.addEventListener('message',onMsg)}catch(e){}
   try{
-    worker.postMessage('setoption name MultiPV value 10');
+    worker.postMessage('setoption name MultiPV value 1');
     worker.postMessage('position fen '+fen);
-    worker.postMessage('go movetime 1500');
+    worker.postMessage('go depth 12');
   }catch(e){finish();return}
-  setTimeout(finish,6000);
+  setTimeout(finish,12000);
 }
 function sendChat(){if(!db)return;const inp=document.getElementById('chatInput');const text=inp.value.trim();if(!text)return;db.ref('rooms/default/chat').push({text:text,role:isHost?'host':'guest',hostColor:myColor,time:Date.now()});inp.value=''}
 document.getElementById('chatSend').onclick=sendChat;
