@@ -419,7 +419,7 @@ function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').repla
 let hintTimer=null,hintFen='',hintToken=0,lastHints=[];
 function clearHintArrows(){lastHints=[];const g=document.getElementById('hintArrows');if(g)g.innerHTML=''}
 function scheduleHints(){
-  if(!hintsOn||gameOver||botThinking||botColors[currentTurn]){clearTimeout(hintTimer);hintFen='';hintToken++;clearHintArrows();return}
+  if(!hintsOn||!isHost||gameOver||botThinking||botColors[currentTurn]){clearTimeout(hintTimer);hintFen='';hintToken++;clearHintArrows();return}
   const fen=boardToFEN();
   if(fen===hintFen)return;
   clearTimeout(hintTimer);hintToken++;hintFen=fen;clearHintArrows();
@@ -519,6 +519,7 @@ const chatPanel=document.getElementById('chatPanel'),chatToggle=document.getElem
 chatToggle.onclick=()=>{chatOpen=!chatOpen;chatPanel.classList.toggle('open',chatOpen);if(chatOpen){unreadCount=0;chatBadge.style.display='none'}};
 document.getElementById('chatClose').onclick=()=>{chatOpen=false;chatPanel.classList.remove('open')};
 const hintsToggle=document.getElementById('hintsToggle');
+if(hintsToggle&&!isHost)hintsToggle.style.display='none';
 function updateHintsBtn(){if(!hintsToggle)return;hintsToggle.textContent=hintsOn?'💡 Подсказки: вкл':'💡 Подсказки: выкл';hintsToggle.classList.toggle('off',!hintsOn)}
 if(hintsToggle)hintsToggle.onclick=()=>{hintsOn=!hintsOn;try{localStorage.setItem('chessHints',hintsOn?'1':'0')}catch(e){}updateHintsBtn();render()};
 updateHintsBtn();
