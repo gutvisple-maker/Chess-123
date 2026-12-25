@@ -511,7 +511,7 @@ function runHints(fen){
         const idx=mp?+mp[1]:1;
         pvMap[idx]={multipv:idx,scoreType:sc[1],score:+sc[2],mv:pv[1],depth:dep?+dep[1]:0};
       }
-    }else if(d.indexOf('bestmove')===0){finish(true)}
+    }else if(d.indexOf('bestmove')===0){const bm=(d.split(' ')[1]||'');if(bm&&bm!=='(none)'&&pvMap[1])pvMap[1].mv=bm;finish(true)}
   };
   try{worker.addEventListener('message',onMsg)}catch(e){}
   try{
