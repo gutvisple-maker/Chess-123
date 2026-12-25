@@ -443,9 +443,10 @@ function seeRec(tb,to,side,depth){
 }
 function sacMaterialGain(from,to){
   const piece=board[from];if(!piece)return 0;
+  const capturedVal=board[to]?(pieceValue[board[to].slice(1)]||0):0;
   const tb=board.slice();tb[to]=piece;tb[from]=null;
   const opp=piece[0]==='w'?'b':'w';
-  return seeRec(tb,to,opp,0);
+  return Math.max(0,seeRec(tb,to,opp,0)-capturedVal);
 }
 function drawHintArrows(hints){
   lastHints=hints||[];
