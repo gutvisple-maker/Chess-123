@@ -416,8 +416,8 @@ function connectToRoom(){
   }catch(e){}
 }
 function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
-let hintTimer=null,hintFen='',hintToken=0,lastHints=[];
-function clearHintArrows(){lastHints=[];const g=document.getElementById('hintArrows');if(g)g.innerHTML=''}
+let hintTimer=null,hintFen='',hintToken=0,lastHints=[],hintLastKey='';
+function clearHintArrows(){lastHints=[];hintLastKey='';const g=document.getElementById('hintArrows');if(g)g.innerHTML=''}
 function scheduleHints(force){
   if(!hintsOn||!isHost||gameOver||botThinking||botColors[currentTurn]){clearTimeout(hintTimer);hintFen='';hintToken++;clearHintArrows();return}
   const fen=boardToFEN();
@@ -481,6 +481,7 @@ function runHints(fen){
     if(!entries.length)return [];
     const best=entries[0],bestVal=mvVal(best),bestMv=parseMv(best.mv),hints=[];
     if(!bestMv)return hints;
+    if((best.depth||0)<8)return hints;
     const sacGain=sacMaterialGain(bestMv.from,bestMv.to);
     const brilliant=sacGain>=2&&bestVal>=0&&(best.depth||0)>=8;
     hints.push({from:bestMv.from,to:bestMv.to,color:brilliant?'blue':'green'});
@@ -489,7 +490,11 @@ function runHints(fen){
   const update=()=>{
     if(token!==hintToken||done)return;
     const hints=buildHints();
-    if(hints.length)drawHintArrows(hints);
+    if(!hints.length)return;
+    const key=JSON.stringify(hints);
+    if(key===hintLastKey)return;
+    hintLastKey=key;
+    drawHintArrows(hints);
   };
   const scheduleUpdate=()=>{
     if(token!==hintToken||done)return;
