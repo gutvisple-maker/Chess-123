@@ -474,43 +474,69 @@ function runHints(fen){
   let worker=stockfishWorker;
   try{if(!worker){initStockfish();worker=stockfishWorker}}catch(e){}
   if(!worker)return;
-  const token=++hintToken;let done=false;const pvMap={};
+  const token=++hintToken;let done=false;const pvMap={},firstScore={};
+  let lastDraw=0,drawTimer=null;
   const parseMv=(s)=>{if(!s||s.length<4)return null;const fc='abcdefgh'.indexOf(s[0]),fr=8-parseInt(s[1]),tc='abcdefgh'.indexOf(s[2]),tr=8-parseInt(s[3]);if(fc<0||tc<0||tr<0||tr>7||fr<0||fr>7)return null;return {from:fr*8+fc,to:tr*8+tc}};
-  const finish=()=>{
-    if(done)return;done=true;
-    try{worker.removeEventListener('message',onMsg)}catch(e){}
-    if(token!==hintToken)return;
+  const mvVal=(s)=>s.scoreType==='mate'?(s.score>0?100000-s.score:-100000-Math.abs(s.score)):s.score;
+  const buildHints=()=>{
     const entries=Object.values(pvMap).sort((a,b)=>a.multipv-b.multipv);
-    if(!entries.length){clearHintArrows();return}
-    const best=entries[0],bestMv=parseMv(best.mv),hints=[];
-    const closeEnough=(c)=>{
-      if(!c)return false;
-      if(best.scoreType==='mate'||c.scoreType==='mate')return c.scoreType===best.scoreType;
-      return (best.score-c.score)<=80;
-    };
-    if(bestMv){const sac=isSacrificeMove(bestMv.from,bestMv.to);hints.push({from:bestMv.from,to:bestMv.to,color:sac?'blue':'green'})}
+    if(!entries.length)return [];
+    const best=entries[0],bestVal=mvVal(best),bestMv=parseMv(best.mv),hints=[];
+    const goodEval=bestVal>=-80;
+    if(bestMv){
+      const sac=isSacrificeMove(bestMv.from,bestMv.to);
+      hints.push({from:bestMv.from,to:bestMv.to,color:(sac&&goodEval)?'blue':'green'});
+    }
     for(let i=1;i<entries.length;i++){
       const e=entries[i];if(e.multipv>10)continue;
       const mv=parseMv(e.mv);if(!mv)continue;
-      if(closeEnough(e)&&isSacrificeMove(mv.from,mv.to)&&!(bestMv&&bestMv.from===mv.from&&bestMv.to===mv.to))hints.push({from:mv.from,to:mv.to,color:'blue'});
+      if(!goodEval)continue;
+      if(mvVal(e)<bestVal-80)continue;
+      if(!isSacrificeMove(mv.from,mv.to))continue;
+      if(bestMv&&bestMv.from===mv.from&&bestMv.to===mv.to)continue;
+      hints.push({from:mv.from,to:mv.to,color:'blue'});
     }
-    drawHintArrows(hints);
+    return hints;
+  };
+  const update=()=>{
+    if(token!==hintToken||done)return;
+    const hints=buildHints();
+    if(hints.length)drawHintArrows(hints);
+  };
+  const scheduleUpdate=()=>{
+    if(token!==hintToken||done)return;
+    const now=Date.now();
+    if(now-lastDraw>=120){lastDraw=now;update()}
+    else if(!drawTimer){drawTimer=setTimeout(()=>{drawTimer=null;lastDraw=Date.now();update()},120)}
+  };
+  const finish=()=>{
+    if(done)return;done=true;
+    if(drawTimer){clearTimeout(drawTimer);drawTimer=null}
+    try{worker.removeEventListener('message',onMsg)}catch(e){}
+    if(token!==hintToken)return;
+    if(!Object.keys(pvMap).length){clearHintArrows();return}
+    update();
   };
   const onMsg=(e)=>{
     if(token!==hintToken)return;
     const d=String(e.data||'');
     if(d.indexOf('info')===0){
       const mp=d.match(/multipv (\d+)/),sc=d.match(/score (cp|mate) (-?\d+)/),pv=d.match(/ pv ([a-h][1-8][a-h][1-8])/);
-      if(mp&&sc&&pv&&d.indexOf('lowerbound')===-1&&d.indexOf('upperbound')===-1){pvMap[mp[1]]={multipv:+mp[1],scoreType:sc[1],score:+sc[2],mv:pv[1]}}
+      if(sc&&pv&&d.indexOf('lowerbound')===-1&&d.indexOf('upperbound')===-1){
+        const idx=mp?+mp[1]:1;
+        pvMap[idx]={multipv:idx,scoreType:sc[1],score:+sc[2],mv:pv[1]};
+        if(!firstScore[pv[1]])firstScore[pv[1]]={scoreType:sc[1],score:+sc[2]};
+        scheduleUpdate();
+      }
     }else if(d.indexOf('bestmove')===0){finish()}
   };
   try{worker.addEventListener('message',onMsg)}catch(e){}
   try{
     worker.postMessage('setoption name MultiPV value 10');
     worker.postMessage('position fen '+fen);
-    worker.postMessage('go movetime 1200');
+    worker.postMessage('go movetime 1500');
   }catch(e){finish();return}
-  setTimeout(finish,5000);
+  setTimeout(finish,6000);
 }
 function sendChat(){if(!db)return;const inp=document.getElementById('chatInput');const text=inp.value.trim();if(!text)return;db.ref('rooms/default/chat').push({text:text,role:isHost?'host':'guest',hostColor:myColor,time:Date.now()});inp.value=''}
 document.getElementById('chatSend').onclick=sendChat;
