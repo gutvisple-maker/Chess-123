@@ -482,6 +482,90 @@ function drawHintArrows(hints){
     g.appendChild(ln);
   });
 }
+function sqAttackedBy(tb,sq,byColor){
+  for(let i=0;i<64;i++){const p=tb[i];if(p&&p[0]===byColor&&getRawMoves(i,tb,true,true).includes(sq))return true}
+  return false;
+}
+function attackersList(tb,sq,byColor){
+  const a=[];
+  for(let i=0;i<64;i++){const p=tb[i];if(p&&p[0]===byColor&&getRawMoves(i,tb,true,true).includes(sq))a.push({sq:i,type:p.slice(1),val:pieceValue[p.slice(1)]||0})}
+  return a;
+}
+function defendersList(tb,sq,color){
+  const te=tb.slice();te[sq]=null;const d=[];
+  for(let i=0;i<64;i++){
+    const p=te[i];if(!p||p[0]!==color)continue;
+    const t=p.slice(1);let att=getRawMoves(i,te,true,true).includes(sq);
+    if(!att&&(t==='P'||t==='CPAWN')){const r=Math.floor(i/8),c=i%8;if(r+(color==='w'?-1:1)===Math.floor(sq/8)&&Math.abs(c-(sq%8))===1)att=true}
+    if(att)d.push({sq:i,type:t,val:pieceValue[t]||0});
+  }
+  return d;
+}
+function isPieceSafe(tb,sq,color,pieceVal){
+  const att=attackersList(tb,sq,color==='w'?'b':'w');
+  if(!att.length)return true;
+  const def=defendersList(tb,sq,color);
+  if(att.some(a=>a.val<pieceVal))return false;
+  if(att.length<=def.length)return true;
+  const low=Math.min.apply(null,att.map(a=>a.val));
+  if(pieceVal<low&&def.some(d=>d.val<low))return true;
+  if(def.some(d=>d.type==='P'||d.type==='CPAWN'))return true;
+  return false;
+}
+function unsafePieces(tb,color,capturedVal){
+  const res=[];
+  for(let i=0;i<64;i++){
+    const p=tb[i];if(!p||p[0]!==color)continue;
+    const t=p.slice(1);if(t==='P'||t==='CPAWN'||t==='K')continue;
+    const v=pieceValue[t]||0;
+    if(v>capturedVal&&!isPieceSafe(tb,i,color,v))res.push({sq:i,type:t,val:v});
+  }
+  return res;
+}
+function isRealSacrificeMove(from,to){
+  const piece=board[from];if(!piece)return false;
+  const pt=piece.slice(1);if(pt==='P'||pt==='CPAWN'||pt==='K')return false;
+  const movedVal=pieceValue[pt]||0;if(movedVal<3)return false;
+  const captured=board[to];const capturedVal=captured?(pieceValue[captured.slice(1)]||0):0;
+  const tb=board.slice();tb[to]=piece;tb[from]=null;
+  const opp=currentTurn==='w'?'b':'w';
+  const attacked=sqAttackedBy(tb,to,opp);
+  if(!attacked)return false;
+  const defended=defendersList(tb,to,currentTurn).length>0;
+  const apparent=movedVal>capturedVal&&attacked;
+  const quiet=!captured&&attacked&&!defended;
+  return apparent||quiet;
+}
+function preservesActiveSacrifice(from,to){
+  const piece=board[from];if(!piece)return false;
+  const pt=piece.slice(1);if(pt!=='P'&&pt!=='CPAWN')return false;
+  const prevUnsafe=unsafePieces(board,currentTurn,0);
+  if(!prevUnsafe.length)return false;
+  const capturedVal=board[to]?(pieceValue[board[to].slice(1)]||0):0;
+  const tb=board.slice();tb[to]=piece;tb[from]=null;
+  const curUnsafe=unsafePieces(tb,currentTurn,capturedVal);
+  return curUnsafe.some(p=>p.val>=3);
+}
+function brilliantCheck(from,to,v,bestVal){
+  if(v<0)return false;
+  if(v<bestVal-60)return false;
+  if(bestVal>=700)return false;
+  if(isKingInCheck(currentTurn,board))return false;
+  const piece=board[from];if(!piece)return false;
+  const pt=piece.slice(1);
+  const direct=(pt!=='P'&&pt!=='CPAWN'&&pt!=='K')&&isRealSacrificeMove(from,to);
+  const followup=preservesActiveSacrifice(from,to);
+  if(!direct&&!followup)return false;
+  const capturedVal=board[to]?(pieceValue[board[to].slice(1)]||0):0;
+  const tb=board.slice();tb[to]=piece;tb[from]=null;
+  const opp=currentTurn==='w'?'b':'w';
+  const curUnsafe=unsafePieces(tb,currentTurn,capturedVal);
+  if(!curUnsafe.length)return false;
+  const givesCheck=isKingInCheck(opp,tb);
+  const prevUnsafe=unsafePieces(board,currentTurn,0);
+  if(!givesCheck&&curUnsafe.length<prevUnsafe.length)return false;
+  return true;
+}
 function runHints(fen){
   if(!hintsOn)return;
   let worker=hintWorker;
@@ -512,7 +596,7 @@ function runHints(fen){
     for(const c of cands){
       const s=candScores[c.uci];if(!s)continue;
       const v=mvVal(s);
-      if(v>=0&&v>=bestVal-60)brill.push(c);
+      if(brilliantCheck(c.from,c.to,v,bestVal))brill.push(c);
     }
     drawFinal(bestMv,brill);
     nextPoll();
@@ -523,10 +607,16 @@ function runHints(fen){
       for(let i=0;i<64;i++){
         const p=board[i];if(!p||p[0]!==currentTurn)continue;
         let moves=[];try{moves=getValidMoves(i)}catch(e){}
+        const t=p.slice(1);
         for(const j of moves){
-          if(p.slice(1)==='K'&&Math.abs((j%8)-(i%8))===2)continue;
-          if((p.slice(1)==='P'||p.slice(1)==='CPAWN')&&(Math.floor(j/8)===0||Math.floor(j/8)===7))continue;
-          if(sacMaterialGain(i,j)>=2){
+          if(t==='K'&&Math.abs((j%8)-(i%8))===2)continue;
+          if((t==='P'||t==='CPAWN')&&(Math.floor(j/8)===0||Math.floor(j/8)===7))continue;
+          let cand=false;
+          try{
+            if(t==='P'||t==='CPAWN')cand=preservesActiveSacrifice(i,j);
+            else if(t!=='K')cand=isRealSacrificeMove(i,j);
+          }catch(err){cand=false}
+          if(cand){
             const u='abcdefgh'[i%8]+(8-Math.floor(i/8))+'abcdefgh'[j%8]+(8-Math.floor(j/8));
             if(!cands.some(c=>c.uci===u))cands.push({from:i,to:j,uci:u});
           }
@@ -537,9 +627,10 @@ function runHints(fen){
     pendingBest=bestMv;pendingCands=cands;candScores={};
     phase=2;
     try{
-      worker.postMessage('setoption name MultiPV value '+Math.min(cands.length,8));
+      const n=Math.min(cands.length,12);
+      worker.postMessage('setoption name MultiPV value '+n);
       worker.postMessage('position fen '+fen);
-      worker.postMessage('go depth 10 searchmoves '+cands.slice(0,8).map(c=>c.uci).join(' '));
+      worker.postMessage('go depth 10 searchmoves '+cands.slice(0,n).map(c=>c.uci).join(' '));
     }catch(e){finalize(bestMv,cands)}
   };
   const onMsg=(e)=>{
