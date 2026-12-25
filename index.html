@@ -426,29 +426,24 @@ function scheduleHints(){
   const ef=engineFen();
   hintTimer=setTimeout(()=>runHints(ef),300);
 }
-function isSacrificeMove(from,to){
-  const piece=board[from];if(!piece)return false;
-  const myCol=piece[0],opp=myCol==='w'?'b':'w';
-  const val=pieceValue[piece.slice(1)]||0;
+function seeRec(tb,to,side,depth){
+  if(depth>12)return 0;
+  let bestI=-1,bestV=Infinity;
+  for(let i=0;i<64;i++){
+    const p=tb[i];if(!p||p[0]!==side)continue;
+    const v=pieceValue[p.slice(1)]||0;
+    if(v<bestV&&getRawMoves(i,tb,true,true).includes(to)){bestV=v;bestI=i}
+  }
+  if(bestI<0)return 0;
+  const targetVal=tb[to]?(pieceValue[tb[to].slice(1)]||0):0;
+  const nb=tb.slice();nb[to]=nb[bestI];nb[bestI]=null;
+  return Math.max(0,targetVal-seeRec(nb,to,side==='w'?'b':'w',depth+1));
+}
+function sacMaterialGain(from,to){
+  const piece=board[from];if(!piece)return 0;
   const tb=board.slice();tb[to]=piece;tb[from]=null;
-  let attacked=false,cheaper=false;
-  for(let i=0;i<64;i++){
-    const p=tb[i];if(p&&p[0]===opp&&getRawMoves(i,tb,true,true).includes(to)){
-      attacked=true;
-      const av=pieceValue[p.slice(1)]||0;
-      if(av>0&&av<val)cheaper=true;
-    }
-  }
-  if(!attacked)return false;
-  if(cheaper)return true;
-  const te=board.slice();te[from]=null;
-  for(let i=0;i<64;i++){
-    const p=te[i];if(!p||p[0]!==myCol)continue;
-    if(getRawMoves(i,te,true,true).includes(to))return false;
-    const t=p.slice(1);
-    if(t==='P'||t==='CPAWN'){const r=Math.floor(i/8),c=i%8;if(r+(myCol==='w'?-1:1)===Math.floor(to/8)&&Math.abs(c-(to%8))===1)return false}
-  }
-  return true;
+  const opp=piece[0]==='w'?'b':'w';
+  return seeRec(tb,to,opp,0);
 }
 function drawHintArrows(hints){
   lastHints=hints||[];
@@ -478,24 +473,15 @@ function runHints(fen){
   let lastDraw=0,drawTimer=null;
   const parseMv=(s)=>{if(!s||s.length<4)return null;const fc='abcdefgh'.indexOf(s[0]),fr=8-parseInt(s[1]),tc='abcdefgh'.indexOf(s[2]),tr=8-parseInt(s[3]);if(fc<0||tc<0||tr<0||tr>7||fr<0||fr>7)return null;return {from:fr*8+fc,to:tr*8+tc}};
   const mvVal=(s)=>s.scoreType==='mate'?(s.score>0?100000-s.score:-100000-Math.abs(s.score)):s.score;
+  const winChance=(cp)=>{cp=Math.max(-1000,Math.min(1000,cp));return 50+50*(2/(1+Math.exp(-0.00368208*cp))-1)};
   const buildHints=()=>{
     const entries=Object.values(pvMap).sort((a,b)=>a.multipv-b.multipv);
     if(!entries.length)return [];
     const best=entries[0],bestVal=mvVal(best),bestMv=parseMv(best.mv),hints=[];
-    const goodEval=bestVal>=0;
-    if(bestMv){
-      const sac=isSacrificeMove(bestMv.from,bestMv.to);
-      hints.push({from:bestMv.from,to:bestMv.to,color:(sac&&goodEval)?'blue':'green'});
-    }
-    for(let i=1;i<entries.length;i++){
-      const e=entries[i];if(e.multipv>10)continue;
-      const mv=parseMv(e.mv);if(!mv)continue;
-      if(!goodEval)continue;
-      if(mvVal(e)<bestVal-30)continue;
-      if(!isSacrificeMove(mv.from,mv.to))continue;
-      if(bestMv&&bestMv.from===mv.from&&bestMv.to===mv.to)continue;
-      hints.push({from:mv.from,to:mv.to,color:'blue'});
-    }
+    if(!bestMv)return hints;
+    const sacGain=sacMaterialGain(bestMv.from,bestMv.to);
+    const brilliant=sacGain>=2&&bestVal>=0;
+    hints.push({from:bestMv.from,to:bestMv.to,color:brilliant?'blue':'green'});
     return hints;
   };
   const update=()=>{
