@@ -171,7 +171,8 @@ function isKingInCheck(color,tb=board){const k=findKing(color,tb);if(k===-1)retu
 function getRawMoves(index,tb=board,skipEP=false,skipCast=false){const p=tb[index];if(!p)return[];const col=p[0],t=p.slice(1),row=Math.floor(index/8),cl=index%8;let m=[];const add=(r,c)=>{if(!isValid(r,c))return false;const ti=r*8+c;if(blocked.has(ti))return false;const tp=tb[ti];if(tp&&tp[0]===col)return false;m.push(ti);return !tp};if(t==='P'){const d=col==='w'?-1:1,sr=col==='w'?6:1;if(isValid(row+d,cl)&&!tb[(row+d)*8+cl]&&!blocked.has((row+d)*8+cl)){m.push((row+d)*8+cl);if(row===sr&&!tb[(row+2*d)*8+cl]&&!blocked.has((row+2*d)*8+cl))m.push((row+2*d)*8+cl)}for(const dc of[-1,1]){const nr=row+d,nc=cl+dc;if(isValid(nr,nc)){const ti=nr*8+nc,tp=tb[ti];if(tp&&tp[0]!==col&&!blocked.has(ti))m.push(ti);if(!skipEP&&enPassantTarget!=null&&enPassantTarget===ti)m.push(ti)}}}else if(t==='CPAWN'){const d=col==='w'?-1:1,sr=col==='w'?6:1;if(isValid(row+d,cl)&&!tb[(row+d)*8+cl]&&!blocked.has((row+d)*8+cl)){m.push((row+d)*8+cl);if(row===sr&&!tb[(row+2*d)*8+cl]&&!blocked.has((row+2*d)*8+cl))m.push((row+2*d)*8+cl)}}else if(t==='N'){for(const[dr,dc]of[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]])add(row+dr,cl+dc)}else if(t==='CKNIGHT'){const dirs=[[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]];for(const[dx,dy]of dirs){let r=row+dx,c=cl+dy;while(isValid(r,c)){const ti=r*8+c;if(!blocked.has(ti))m.push(ti);r+=dx;c+=dy}}}else if(t==='B'){for(const[dr,dc]of[[-1,-1],[-1,1],[1,-1],[1,1]]){let r=row+dr,c=cl+dc;while(isValid(r,c)){if(!add(r,c))break;r+=dr;c+=dc}}}else if(t==='CBISHOP'){for(const[dr,dc]of[[-1,-1],[-1,1],[1,-1],[1,1]]){let r=row+dr,c=cl+dc;while(isValid(r,c)){const ti=r*8+c;if(!blocked.has(ti)){const tp=tb[ti];if(tp){if(tp[0]!==col)m.push(ti)}else{m.push(ti)}}r+=dr;c+=dc}}}else if(t==='R'){for(const[dr,dc]of[[-1,0],[1,0],[0,-1],[0,1]]){let r=row+dr,c=cl+dc;while(isValid(r,c)){if(!add(r,c))break;r+=dr;c+=dc}}}else if(t==='CROOK'){for(const[dr,dc]of[[-1,0],[1,0],[0,-1],[0,1]]){let r=row+dr,c=cl+dc,skipped=false;while(isValid(r,c)){const ti=r*8+c;if(!blocked.has(ti)){const tp=tb[ti];if(tp){if(!skipped){skipped=true}else{m.push(ti);break}}else{m.push(ti)}}r+=dr;c+=dc}}}else if(t==='Q'){for(const[dr,dc]of[[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]){let r=row+dr,c=cl+dc;while(isValid(r,c)){if(!add(r,c))break;r+=dr;c+=dc}}}else if(t==='CQUEEN'){for(const[dr,dc]of[[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]){let r=row+dr,c=cl+dc;while(isValid(r,c)){if(!add(r,c))break;r+=dr;c+=dc}}for(const[dr,dc]of[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]])add(row+dr,cl+dc)}else if(t==='K'){for(const[dr,dc]of[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]])add(row+dr,cl+dc);if(!skipCast){const baseRow=col==='w'?7:0;const kingIdx=baseRow*8+4;const kSide=col==='w'?'wK':'bK';const qSide=col==='w'?'wQ':'bQ';if(index===kingIdx&&!isKingInCheck(col,tb)){if(castlingRights[kSide]&&!tb[baseRow*8+5]&&!tb[baseRow*8+6]&&tb[baseRow*8+7]===col+'R'&&!isSquareAttacked(baseRow*8+5,col,tb)&&!isSquareAttacked(baseRow*8+6,col,tb))m.push(baseRow*8+6);if(castlingRights[qSide]&&!tb[baseRow*8+3]&&!tb[baseRow*8+2]&&!tb[baseRow*8+1]&&tb[baseRow*8+0]===col+'R'&&!isSquareAttacked(baseRow*8+3,col,tb)&&!isSquareAttacked(baseRow*8+2,col,tb))m.push(baseRow*8+2)}}}else if(t==='CKING'){for(const[dr,dc]of[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]])add(row+dr,cl+dc)}return m}
 function getValidMoves(index){const rm=getRawMoves(index),vm=[],p=board[index];if(!p)return[];const col=p[0];for(const mv of rm){const tb=[...board];tb[mv]=p;tb[index]=null;if((p==='wP'||p==='wCPAWN')&&Math.floor(mv/8)===0)tb[mv]='wQ';if((p==='bP'||p==='bCPAWN')&&Math.floor(mv/8)===7)tb[mv]='bQ';if(p.slice(1)==='K'&&Math.abs(mv%8-index%8)===2){const br=Math.floor(index/8);if(mv%8===6){tb[br*8+5]=tb[br*8+7];tb[br*8+7]=null}else if(mv%8===2){tb[br*8+3]=tb[br*8+0];tb[br*8+0]=null}}if(!isKingInCheck(col,tb))vm.push(mv)}return vm}
 function boardToFEN(){let fen='';for(let r=0;r<8;r++){let empty=0;for(let c=0;c<8;c++){const idx=r*8+c;const p=board[idx];if(!p){empty++}else{if(empty>0){fen+=empty;empty=0}const piece=p.slice(1);const color=p[0];let ch=piece==='P'?'P':piece==='N'?'N':piece==='B'?'B':piece==='R'?'R':piece==='Q'?'Q':'K';if(color==='b')ch=ch.toLowerCase();fen+=ch}}if(empty>0)fen+=empty;if(r<7)fen+='/'}fen+=' '+(currentTurn==='w'?'w':'b')+' ';fen+=castlingRights.wK?'K':'';fen+=castlingRights.wQ?'Q':'';fen+=castlingRights.bK?'k':'';fen+=castlingRights.bQ?'q':'';if(!castlingRights.wK&&!castlingRights.wQ&&!castlingRights.bK&&!castlingRights.bQ)fen+='-';fen+=' '+(enPassantTarget!=null?squareName(enPassantTarget):'-')+' 0 1';return fen}
-function initStockfish(){if(!stockfishWorker){try{stockfishWorker=new Worker('stockfish.js')}catch(e){stockfishWorker=new Worker(new URL('stockfish.js',location.href))}stockfishWorker.postMessage('uci')}}
+function engineFen(){let fen='';for(let r=0;r<8;r++){let empty=0;for(let c=0;c<8;c++){const p=board[r*8+c];if(!p){empty++;continue}if(empty>0){fen+=empty;empty=0}const color=p[0],pc=p.slice(1);let ch;if(pc==='P'||pc==='CPAWN')ch=(r===0||r===7)?'Q':'P';else if(pc==='N'||pc==='CKNIGHT')ch='N';else if(pc==='B'||pc==='CBISHOP')ch='B';else if(pc==='R'||pc==='CROOK')ch='R';else if(pc==='Q'||pc==='CQUEEN')ch='Q';else if(pc==='K')ch='K';else ch='Q';if(color==='b')ch=ch.toLowerCase();fen+=ch}if(empty>0)fen+=empty;if(r<7)fen+='/'}fen+=' '+(currentTurn==='w'?'w':'b')+' - '+(enPassantTarget!=null?squareName(enPassantTarget):'-')+' 0 1';return fen}
+function initStockfish(){if(!stockfishWorker){try{stockfishWorker=new Worker('stockfish-19-lite-single.js')}catch(e){stockfishWorker=new Worker(new URL('stockfish-19-lite-single.js',location.href))}stockfishWorker.postMessage('uci')}}
 function evaluateBoard(tb){let s=0;for(let i=0;i<64;i++){if(tb[i]){const v=pieceValue[tb[i].slice(1)]||0;if(tb[i][0]==='w')s+=v;else s-=v}}return s}
 function getAllMoves(color,tb=board){const moves=[];for(let i=0;i<64;i++){if(tb[i]&&tb[i][0]===color){const m=getValidMoves(i);for(const mv of m)moves.push({from:i,to:mv})}}return moves}
 function botMoveForColor(botId,color){
@@ -246,7 +247,7 @@ function botMoveForColor(botId,color){
     return true;
   }
   initStockfish();
-  const fen=boardToFEN();
+  const fen=engineFen();
   let moved=false;
   const randomFallback=()=>{const mv=moves[Math.floor(Math.random()*moves.length)];selected=mv.from;onSquareClick(mv.to)};
   stockfishWorker.onmessage=(e)=>{
@@ -422,7 +423,8 @@ function scheduleHints(){
   const fen=boardToFEN();
   if(fen===hintFen)return;
   clearTimeout(hintTimer);hintToken++;hintFen=fen;clearHintArrows();
-  hintTimer=setTimeout(()=>runHints(fen),300);
+  const ef=engineFen();
+  hintTimer=setTimeout(()=>runHints(ef),300);
 }
 function isSacrificeMove(from,to){
   const piece=board[from];if(!piece)return false;
@@ -484,11 +486,11 @@ function runHints(fen){
     const closeEnough=(c)=>{
       if(!c)return false;
       if(best.scoreType==='mate'||c.scoreType==='mate')return c.scoreType===best.scoreType;
-      return (best.score-c.score)<=60;
+      return (best.score-c.score)<=80;
     };
     if(bestMv){const sac=isSacrificeMove(bestMv.from,bestMv.to);hints.push({from:bestMv.from,to:bestMv.to,color:sac?'blue':'green'})}
     for(let i=1;i<entries.length;i++){
-      const e=entries[i];if(e.multipv>3)continue;
+      const e=entries[i];if(e.multipv>10)continue;
       const mv=parseMv(e.mv);if(!mv)continue;
       if(closeEnough(e)&&isSacrificeMove(mv.from,mv.to)&&!(bestMv&&bestMv.from===mv.from&&bestMv.to===mv.to))hints.push({from:mv.from,to:mv.to,color:'blue'});
     }
@@ -504,11 +506,11 @@ function runHints(fen){
   };
   try{worker.addEventListener('message',onMsg)}catch(e){}
   try{
-    worker.postMessage('setoption name MultiPV value 3');
+    worker.postMessage('setoption name MultiPV value 10');
     worker.postMessage('position fen '+fen);
-    worker.postMessage('go movetime 300');
+    worker.postMessage('go movetime 1200');
   }catch(e){finish();return}
-  setTimeout(finish,3000);
+  setTimeout(finish,5000);
 }
 function sendChat(){if(!db)return;const inp=document.getElementById('chatInput');const text=inp.value.trim();if(!text)return;db.ref('rooms/default/chat').push({text:text,role:isHost?'host':'guest',hostColor:myColor,time:Date.now()});inp.value=''}
 document.getElementById('chatSend').onclick=sendChat;
