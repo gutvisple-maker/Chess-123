@@ -482,7 +482,7 @@ function runHints(fen){
     const entries=Object.values(pvMap).sort((a,b)=>a.multipv-b.multipv);
     if(!entries.length)return [];
     const best=entries[0],bestVal=mvVal(best),bestMv=parseMv(best.mv),hints=[];
-    const goodEval=bestVal>=-80;
+    const goodEval=bestVal>=0;
     if(bestMv){
       const sac=isSacrificeMove(bestMv.from,bestMv.to);
       hints.push({from:bestMv.from,to:bestMv.to,color:(sac&&goodEval)?'blue':'green'});
@@ -491,7 +491,7 @@ function runHints(fen){
       const e=entries[i];if(e.multipv>10)continue;
       const mv=parseMv(e.mv);if(!mv)continue;
       if(!goodEval)continue;
-      if(mvVal(e)<bestVal-80)continue;
+      if(mvVal(e)<bestVal-30)continue;
       if(!isSacrificeMove(mv.from,mv.to))continue;
       if(bestMv&&bestMv.from===mv.from&&bestMv.to===mv.to)continue;
       hints.push({from:mv.from,to:mv.to,color:'blue'});
