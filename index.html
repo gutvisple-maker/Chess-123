@@ -471,60 +471,89 @@ function runHints(fen){
   let worker=stockfishWorker;
   try{if(!worker){initStockfish();worker=stockfishWorker}}catch(e){}
   if(!worker)return;
-  const token=++hintToken;let done=false;const pvMap={};
+  const token=++hintToken;
+  let done=false,phase=1,bestScore=null,bestDepth=0,pendingBest='',pendingCands=[],candScores={};
   const parseMv=(s)=>{if(!s||s.length<4)return null;const fc='abcdefgh'.indexOf(s[0]),fr=8-parseInt(s[1]),tc='abcdefgh'.indexOf(s[2]),tr=8-parseInt(s[3]);if(fc<0||tc<0||tr<0||tr>7||fr<0||fr>7)return null;return {from:fr*8+fc,to:tr*8+tc}};
   const mvVal=(s)=>s.scoreType==='mate'?(s.score>0?100000-s.score:-100000-Math.abs(s.score)):s.score;
-  const buildHints=()=>{
-    const entries=Object.values(pvMap).sort((a,b)=>a.multipv-b.multipv);
-    if(!entries.length)return [];
-    const best=entries[0],bestVal=mvVal(best),hints=[],seen=new Set();
-    const within=(e)=>mvVal(e)>=bestVal-60||(best.scoreType==='mate'&&e.scoreType==='mate'&&(e.score>0)===(best.score>0));
-    for(let i=0;i<entries.length;i++){
-      const e=entries[i];if((e.depth||0)<8)continue;
-      const mv=parseMv(e.mv);if(!mv)continue;
-      const key=mv.from+'-'+mv.to;if(seen.has(key))continue;seen.add(key);
-      const brilliant=sacMaterialGain(mv.from,mv.to)>=2&&mvVal(e)>=0&&(i===0||within(e));
-      if(i===0)hints.push({from:mv.from,to:mv.to,color:brilliant?'blue':'green'});
-      else if(brilliant)hints.push({from:mv.from,to:mv.to,color:'blue'});
-    }
-    return hints;
-  };
-  const update=()=>{
-    if(token!==hintToken)return;
-    const hints=buildHints();
-    if(!hints.length)return;
+  const cleanup=()=>{try{worker.removeEventListener('message',onMsg)}catch(e){}};
+  const nextPoll=()=>{setTimeout(()=>{if(token===hintToken&&hintsOn&&isHost&&!gameOver&&!botThinking&&!botColors[currentTurn])scheduleHints(true)},1000)};
+  const drawFinal=(bestMv,brill)=>{
+    const bmv=parseMv(bestMv);
+    if(!bmv){clearHintArrows();return}
+    const hints=[];
+    const bestIsBrill=brill.some(c=>c.from===bmv.from&&c.to===bmv.to);
+    hints.push({from:bmv.from,to:bmv.to,color:bestIsBrill?'blue':'green'});
+    for(const c of brill){if(c.from===bmv.from&&c.to===bmv.to)continue;hints.push({from:c.from,to:c.to,color:'blue'})}
     const key=JSON.stringify(hints);
-    if(key===hintLastKey)return;
-    hintLastKey=key;
-    drawHintArrows(hints);
+    if(key!==hintLastKey){hintLastKey=key;drawHintArrows(hints)}
   };
-  const finish=(ok)=>{
-    if(done)return;done=true;
-    try{worker.removeEventListener('message',onMsg)}catch(e){}
+  const finalize=(bestMv,cands)=>{
+    if(done)return;done=true;cleanup();
     if(token!==hintToken)return;
-    if(!ok)return;
-    if(!Object.keys(pvMap).length){clearHintArrows();return}
-    update();
-    setTimeout(()=>{if(token===hintToken&&hintsOn&&isHost&&!gameOver&&!botThinking&&!botColors[currentTurn])scheduleHints(true)},1000);
+    if(!bestMv){clearHintArrows();return}
+    const bestVal=bestScore?mvVal(bestScore):0;
+    const brill=[];
+    for(const c of cands){
+      const s=candScores[c.uci];if(!s)continue;
+      const v=mvVal(s);
+      if(v>=0&&v>=bestVal-60)brill.push(c);
+    }
+    drawFinal(bestMv,brill);
+    nextPoll();
+  };
+  const startPhase2=(bestMv)=>{
+    const cands=[];
+    if(!gameOver){
+      for(let i=0;i<64;i++){
+        const p=board[i];if(!p||p[0]!==currentTurn)continue;
+        let moves=[];try{moves=getValidMoves(i)}catch(e){}
+        for(const j of moves){
+          if(p.slice(1)==='K'&&Math.abs((j%8)-(i%8))===2)continue;
+          if((p.slice(1)==='P'||p.slice(1)==='CPAWN')&&(Math.floor(j/8)===0||Math.floor(j/8)===7))continue;
+          if(sacMaterialGain(i,j)>=2){
+            const u='abcdefgh'[i%8]+(8-Math.floor(i/8))+'abcdefgh'[j%8]+(8-Math.floor(j/8));
+            if(!cands.some(c=>c.uci===u))cands.push({from:i,to:j,uci:u});
+          }
+        }
+      }
+    }
+    if(!cands.length){finalize(bestMv,cands);return}
+    pendingBest=bestMv;pendingCands=cands;candScores={};
+    phase=2;
+    try{
+      worker.postMessage('setoption name MultiPV value '+Math.min(cands.length,8));
+      worker.postMessage('position fen '+fen);
+      worker.postMessage('go depth 10 searchmoves '+cands.slice(0,8).map(c=>c.uci).join(' '));
+    }catch(e){finalize(bestMv,cands)}
   };
   const onMsg=(e)=>{
     if(token!==hintToken)return;
     const d=String(e.data||'');
     if(d.indexOf('info')===0){
       const mp=d.match(/multipv (\d+)/),sc=d.match(/score (cp|mate) (-?\d+)/),pv=d.match(/ pv ([a-h][1-8][a-h][1-8])/),dep=d.match(/depth (\d+)/);
-      if(sc&&pv&&d.indexOf('lowerbound')===-1&&d.indexOf('upperbound')===-1){
-        const idx=mp?+mp[1]:1;
-        pvMap[idx]={multipv:idx,scoreType:sc[1],score:+sc[2],mv:pv[1],depth:dep?+dep[1]:0};
-      }
-    }else if(d.indexOf('bestmove')===0){const bm=(d.split(' ')[1]||'');if(bm&&bm!=='(none)'&&pvMap[1])pvMap[1].mv=bm;finish(true)}
+      if(!sc||d.indexOf('lowerbound')>=0||d.indexOf('upperbound')>=0)return;
+      const st={scoreType:sc[1],score:+sc[2]};
+      if(phase===1){
+        if(!mp||+mp[1]===1){
+          const depv=dep?+dep[1]:0;
+          if(depv>=bestDepth){bestDepth=depv;bestScore=st}
+        }
+      }else if(pv){candScores[pv[1]]=st}
+    }else if(d.indexOf('bestmove')===0){
+      const bm=(d.split(' ')[1]||'');
+      if(phase===1){
+        if(!bm||bm==='(none)'){done=true;cleanup();clearHintArrows();return}
+        startPhase2(bm);
+      }else{finalize(pendingBest,pendingCands)}
+    }
   };
   try{worker.addEventListener('message',onMsg)}catch(e){}
   try{
-    worker.postMessage('setoption name MultiPV value 12');
+    worker.postMessage('setoption name MultiPV value 1');
     worker.postMessage('position fen '+fen);
-    worker.postMessage('go depth 10');
-  }catch(e){finish(false);return}
-  setTimeout(()=>finish(false),30000);
+    worker.postMessage('go depth 12');
+  }catch(e){done=true;cleanup();return}
+  setTimeout(()=>{if(!done){done=true;cleanup();nextPoll()}},30000);
 }
 function sendChat(){if(!db)return;const inp=document.getElementById('chatInput');const text=inp.value.trim();if(!text)return;db.ref('rooms/default/chat').push({text:text,role:isHost?'host':'guest',hostColor:myColor,time:Date.now()});inp.value=''}
 document.getElementById('chatSend').onclick=sendChat;
