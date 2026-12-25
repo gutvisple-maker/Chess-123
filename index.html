@@ -471,24 +471,21 @@ function runHints(fen){
   let worker=stockfishWorker;
   try{if(!worker){initStockfish();worker=stockfishWorker}}catch(e){}
   if(!worker)return;
-  const token=++hintToken;let done=false;const pvMap={},firstScore={};
-  let lastDraw=0,drawTimer=null;
+  const token=++hintToken;let done=false;const pvMap={};
   const parseMv=(s)=>{if(!s||s.length<4)return null;const fc='abcdefgh'.indexOf(s[0]),fr=8-parseInt(s[1]),tc='abcdefgh'.indexOf(s[2]),tr=8-parseInt(s[3]);if(fc<0||tc<0||tr<0||tr>7||fr<0||fr>7)return null;return {from:fr*8+fc,to:tr*8+tc}};
   const mvVal=(s)=>s.scoreType==='mate'?(s.score>0?100000-s.score:-100000-Math.abs(s.score)):s.score;
-  const winChance=(cp)=>{cp=Math.max(-1000,Math.min(1000,cp));return 50+50*(2/(1+Math.exp(-0.00368208*cp))-1)};
   const buildHints=()=>{
     const entries=Object.values(pvMap).sort((a,b)=>a.multipv-b.multipv);
     if(!entries.length)return [];
     const best=entries[0],bestVal=mvVal(best),bestMv=parseMv(best.mv),hints=[];
     if(!bestMv)return hints;
-    if((best.depth||0)<8)return hints;
     const sacGain=sacMaterialGain(bestMv.from,bestMv.to);
     const brilliant=sacGain>=2&&bestVal>=0&&(best.depth||0)>=8;
     hints.push({from:bestMv.from,to:bestMv.to,color:brilliant?'blue':'green'});
     return hints;
   };
   const update=()=>{
-    if(token!==hintToken||done)return;
+    if(token!==hintToken)return;
     const hints=buildHints();
     if(!hints.length)return;
     const key=JSON.stringify(hints);
@@ -496,17 +493,11 @@ function runHints(fen){
     hintLastKey=key;
     drawHintArrows(hints);
   };
-  const scheduleUpdate=()=>{
-    if(token!==hintToken||done)return;
-    const now=Date.now();
-    if(now-lastDraw>=120){lastDraw=now;update()}
-    else if(!drawTimer){drawTimer=setTimeout(()=>{drawTimer=null;lastDraw=Date.now();update()},120)}
-  };
-  const finish=()=>{
+  const finish=(ok)=>{
     if(done)return;done=true;
-    if(drawTimer){clearTimeout(drawTimer);drawTimer=null}
     try{worker.removeEventListener('message',onMsg)}catch(e){}
     if(token!==hintToken)return;
+    if(!ok)return;
     if(!Object.keys(pvMap).length){clearHintArrows();return}
     update();
     setTimeout(()=>{if(token===hintToken&&hintsOn&&isHost&&!gameOver&&!botThinking&&!botColors[currentTurn])scheduleHints(true)},1000);
@@ -519,18 +510,16 @@ function runHints(fen){
       if(sc&&pv&&d.indexOf('lowerbound')===-1&&d.indexOf('upperbound')===-1){
         const idx=mp?+mp[1]:1;
         pvMap[idx]={multipv:idx,scoreType:sc[1],score:+sc[2],mv:pv[1],depth:dep?+dep[1]:0};
-        if(!firstScore[pv[1]])firstScore[pv[1]]={scoreType:sc[1],score:+sc[2]};
-        scheduleUpdate();
       }
-    }else if(d.indexOf('bestmove')===0){finish()}
+    }else if(d.indexOf('bestmove')===0){finish(true)}
   };
   try{worker.addEventListener('message',onMsg)}catch(e){}
   try{
     worker.postMessage('setoption name MultiPV value 1');
     worker.postMessage('position fen '+fen);
     worker.postMessage('go depth 12');
-  }catch(e){finish();return}
-  setTimeout(finish,12000);
+  }catch(e){finish(false);return}
+  setTimeout(()=>finish(false),45000);
 }
 function sendChat(){if(!db)return;const inp=document.getElementById('chatInput');const text=inp.value.trim();if(!text)return;db.ref('rooms/default/chat').push({text:text,role:isHost?'host':'guest',hostColor:myColor,time:Date.now()});inp.value=''}
 document.getElementById('chatSend').onclick=sendChat;
