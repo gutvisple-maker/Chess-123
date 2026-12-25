@@ -162,7 +162,7 @@ const bots=[
 {id:6,name:'Worstfish',elo:-1,img:'bot6.png',skill:-1,time:500}
 ];
 const croppedImages={};
-let stockfishWorker=null;
+let stockfishWorker=null,hintWorker=null;
 function cropImage(src,cb){const img=new Image();img.crossOrigin="Anonymous";img.onload=()=>{try{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);const d=x.getImageData(0,0,c.width,c.height).data;let t=c.height,l=c.width,r=0,b=0;for(let y=0;y<c.height;y++)for(let xx=0;xx<c.width;xx++){if(d[(y*c.width+xx)*4+3]>10){if(xx<l)l=xx;if(xx>r)r=xx;if(y<t)t=y;if(y>b)b=y}}if(r>=l&&b>=t){const cc=document.createElement('canvas');cc.width=r-l+1;cc.height=b-t+1;cc.getContext('2d').drawImage(c,l,t,cc.width,cc.height,0,0,cc.width,cc.height);cb(cc.toDataURL())}else cb(src)}catch(e){cb(src)}};img.onerror=()=>cb(null);img.src=src}
 const isValid=(r,c)=>r>=0&&r<8&&c>=0&&c<8;
 function squareName(idx){const r=Math.floor(idx/8),c=idx%8;return 'abcdefgh'[c]+(8-r)}
@@ -173,6 +173,7 @@ function getValidMoves(index){const rm=getRawMoves(index),vm=[],p=board[index];i
 function boardToFEN(){let fen='';for(let r=0;r<8;r++){let empty=0;for(let c=0;c<8;c++){const idx=r*8+c;const p=board[idx];if(!p){empty++}else{if(empty>0){fen+=empty;empty=0}const piece=p.slice(1);const color=p[0];let ch=piece==='P'?'P':piece==='N'?'N':piece==='B'?'B':piece==='R'?'R':piece==='Q'?'Q':'K';if(color==='b')ch=ch.toLowerCase();fen+=ch}}if(empty>0)fen+=empty;if(r<7)fen+='/'}fen+=' '+(currentTurn==='w'?'w':'b')+' ';fen+=castlingRights.wK?'K':'';fen+=castlingRights.wQ?'Q':'';fen+=castlingRights.bK?'k':'';fen+=castlingRights.bQ?'q':'';if(!castlingRights.wK&&!castlingRights.wQ&&!castlingRights.bK&&!castlingRights.bQ)fen+='-';fen+=' '+(enPassantTarget!=null?squareName(enPassantTarget):'-')+' 0 1';return fen}
 function engineFen(){let fen='';for(let r=0;r<8;r++){let empty=0;for(let c=0;c<8;c++){const p=board[r*8+c];if(!p){empty++;continue}if(empty>0){fen+=empty;empty=0}const color=p[0],pc=p.slice(1);let ch;if(pc==='P'||pc==='CPAWN')ch=(r===0||r===7)?'Q':'P';else if(pc==='N'||pc==='CKNIGHT')ch='N';else if(pc==='B'||pc==='CBISHOP')ch='B';else if(pc==='R'||pc==='CROOK')ch='R';else if(pc==='Q'||pc==='CQUEEN')ch='Q';else if(pc==='K')ch='K';else ch='Q';if(color==='b')ch=ch.toLowerCase();fen+=ch}if(empty>0)fen+=empty;if(r<7)fen+='/'}fen+=' '+(currentTurn==='w'?'w':'b')+' - '+(enPassantTarget!=null?squareName(enPassantTarget):'-')+' 0 1';return fen}
 function initStockfish(){if(!stockfishWorker){try{stockfishWorker=new Worker('stockfish-19-lite-single.js')}catch(e){stockfishWorker=new Worker(new URL('stockfish-19-lite-single.js',location.href))}stockfishWorker.postMessage('uci')}}
+function initHintEngine(){if(!hintWorker){try{hintWorker=new Worker('stockfish-19-lite-single.js')}catch(e){hintWorker=new Worker(new URL('stockfish-19-lite-single.js',location.href))}hintWorker.postMessage('uci')}}
 function evaluateBoard(tb){let s=0;for(let i=0;i<64;i++){if(tb[i]){const v=pieceValue[tb[i].slice(1)]||0;if(tb[i][0]==='w')s+=v;else s-=v}}return s}
 function getAllMoves(color,tb=board){const moves=[];for(let i=0;i<64;i++){if(tb[i]&&tb[i][0]===color){const m=getValidMoves(i);for(const mv of m)moves.push({from:i,to:mv})}}return moves}
 function botMoveForColor(botId,color){
@@ -198,7 +199,7 @@ function botMoveForColor(botId,color){
       const fen=fenOf(tb,enemy,cast,ep);
       let score=null,resolved=false;
       const fallback=()=>evaluateBoard(tb)*(enemy==='w'?1:-1)-0.35;
-      const done=(v)=>{if(resolved)return;resolved=true;res(v)};
+      const done=(v)=>{if(resolved)return;resolved=true;try{stockfishWorker.removeEventListener('message',handler)}catch(e){};res(v)};
       const handler=(e)=>{
         const d=String(e.data);
         if(d.startsWith('bestmove')){
@@ -239,7 +240,12 @@ function botMoveForColor(botId,color){
       if(candidates.length===0)candidates=worstList.filter(x=>x.check);
       if(candidates.length===0)candidates=worstList;
       const chosen=candidates[Math.floor(Math.random()*candidates.length)];
-      if(chosen){selected=chosen.mv.from;onSquareClick(chosen.mv.to);setTechMsg('🤖 Worstfish ('+(color==='w'?'белые':'чёрные')+'): '+squareName(chosen.mv.from)+'→'+squareName(chosen.mv.to))}
+      if(chosen&&!gameOver&&currentTurn===color&&board[chosen.mv.from]&&board[chosen.mv.from][0]===color&&!blocked.has(chosen.mv.to)&&getValidMoves(chosen.mv.from).includes(chosen.mv.to)){
+        selected=chosen.mv.from;onSquareClick(chosen.mv.to);setTechMsg('🤖 Worstfish ('+(color==='w'?'белые':'чёрные')+'): '+squareName(chosen.mv.from)+'→'+squareName(chosen.mv.to));
+      }else if(!gameOver&&currentTurn===color){
+        const legal=getAllMoves(color);
+        if(legal.length){const mv=legal[Math.floor(Math.random()*legal.length)];selected=mv.from;onSquareClick(mv.to)}
+      }
       botThinking=false;
       }catch(e){console.error('Worstfish err',e);botThinking=false}
     };
@@ -249,7 +255,12 @@ function botMoveForColor(botId,color){
   initStockfish();
   const fen=engineFen();
   let moved=false;
-  const randomFallback=()=>{const mv=moves[Math.floor(Math.random()*moves.length)];selected=mv.from;onSquareClick(mv.to)};
+  const randomFallback=()=>{
+    botThinking=false;
+    if(gameOver||currentTurn!==color)return;
+    const legal=getAllMoves(color);
+    if(legal.length>0){const mv=legal[Math.floor(Math.random()*legal.length)];selected=mv.from;onSquareClick(mv.to)}
+  };
   stockfishWorker.onmessage=(e)=>{
     if(moved)return;
     if(e.data.startsWith('bestmove')){
@@ -264,7 +275,10 @@ function botMoveForColor(botId,color){
         if(fromRow>=0&&fromRow<8&&toRow>=0&&toRow<8&&fromCol>=0&&fromCol<8&&toCol>=0&&toCol<8){
           const fromIdx=fromRow*8+fromCol;
           const toIdx=toRow*8+toCol;
-          if(board[fromIdx]&&board[fromIdx][0]===color){
+          let legalMove=false;
+          try{legalMove=!blocked.has(toIdx)&&board[fromIdx]&&board[fromIdx][0]===color&&getValidMoves(fromIdx).includes(toIdx)}catch(err){legalMove=false}
+          if(legalMove&&!gameOver&&currentTurn===color){
+            botThinking=false;
             selected=fromIdx;onSquareClick(toIdx);
             setTechMsg('🤖 '+bot.name+' ('+(color==='w'?'белые':'чёрные')+'): '+mv);
             return;
@@ -290,8 +304,9 @@ function tryBotTurns(){
   setTechMsg('🤖 '+bots.find(b=>b.id===botId).name+' думает...');
   setTimeout(()=>{
     const result=botMoveForColor(botId,currentTurn);
-    botThinking=false;
     if(!result){
+      botThinking=false;
+      if(gameOver)return;
       const moves=getAllMoves(currentTurn);
       if(moves.length>0){const mv=moves[Math.floor(Math.random()*moves.length)];selected=mv.from;onSquareClick(mv.to)}
     }
@@ -469,8 +484,8 @@ function drawHintArrows(hints){
 }
 function runHints(fen){
   if(!hintsOn)return;
-  let worker=stockfishWorker;
-  try{if(!worker){initStockfish();worker=stockfishWorker}}catch(e){}
+  let worker=hintWorker;
+  try{if(!worker){initHintEngine();worker=hintWorker}}catch(e){}
   if(!worker)return;
   const token=++hintToken;
   let done=false,phase=1,bestScore=null,bestDepth=0,pendingBest='',pendingCands=[],candScores={};
