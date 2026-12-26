@@ -171,7 +171,7 @@ function isKingInCheck(color,tb=board){const k=findKing(color,tb);if(k===-1)retu
 function getRawMoves(index,tb=board,skipEP=false,skipCast=false){const p=tb[index];if(!p)return[];const col=p[0],t=p.slice(1),row=Math.floor(index/8),cl=index%8;let m=[];const add=(r,c)=>{if(!isValid(r,c))return false;const ti=r*8+c;if(blocked.has(ti))return false;const tp=tb[ti];if(tp&&tp[0]===col)return false;m.push(ti);return !tp};if(t==='P'){const d=col==='w'?-1:1,sr=col==='w'?6:1;if(isValid(row+d,cl)&&!tb[(row+d)*8+cl]&&!blocked.has((row+d)*8+cl)){m.push((row+d)*8+cl);if(row===sr&&!tb[(row+2*d)*8+cl]&&!blocked.has((row+2*d)*8+cl))m.push((row+2*d)*8+cl)}for(const dc of[-1,1]){const nr=row+d,nc=cl+dc;if(isValid(nr,nc)){const ti=nr*8+nc,tp=tb[ti];if(tp&&tp[0]!==col&&!blocked.has(ti))m.push(ti);if(!skipEP&&enPassantTarget!=null&&enPassantTarget===ti)m.push(ti)}}}else if(t==='CPAWN'){const d=col==='w'?-1:1,sr=col==='w'?6:1;if(isValid(row+d,cl)&&!tb[(row+d)*8+cl]&&!blocked.has((row+d)*8+cl)){m.push((row+d)*8+cl);if(row===sr&&!tb[(row+2*d)*8+cl]&&!blocked.has((row+2*d)*8+cl))m.push((row+2*d)*8+cl)}}else if(t==='N'){for(const[dr,dc]of[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]])add(row+dr,cl+dc)}else if(t==='CKNIGHT'){const dirs=[[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]];for(const[dx,dy]of dirs){let r=row+dx,c=cl+dy;while(isValid(r,c)){const ti=r*8+c;if(!blocked.has(ti))m.push(ti);r+=dx;c+=dy}}}else if(t==='B'){for(const[dr,dc]of[[-1,-1],[-1,1],[1,-1],[1,1]]){let r=row+dr,c=cl+dc;while(isValid(r,c)){if(!add(r,c))break;r+=dr;c+=dc}}}else if(t==='CBISHOP'){for(const[dr,dc]of[[-1,-1],[-1,1],[1,-1],[1,1]]){let r=row+dr,c=cl+dc;while(isValid(r,c)){const ti=r*8+c;if(!blocked.has(ti)){const tp=tb[ti];if(tp){if(tp[0]!==col)m.push(ti)}else{m.push(ti)}}r+=dr;c+=dc}}}else if(t==='R'){for(const[dr,dc]of[[-1,0],[1,0],[0,-1],[0,1]]){let r=row+dr,c=cl+dc;while(isValid(r,c)){if(!add(r,c))break;r+=dr;c+=dc}}}else if(t==='CROOK'){for(const[dr,dc]of[[-1,0],[1,0],[0,-1],[0,1]]){let r=row+dr,c=cl+dc,skipped=false;while(isValid(r,c)){const ti=r*8+c;if(!blocked.has(ti)){const tp=tb[ti];if(tp){if(!skipped){skipped=true}else{m.push(ti);break}}else{m.push(ti)}}r+=dr;c+=dc}}}else if(t==='Q'){for(const[dr,dc]of[[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]){let r=row+dr,c=cl+dc;while(isValid(r,c)){if(!add(r,c))break;r+=dr;c+=dc}}}else if(t==='CQUEEN'){for(const[dr,dc]of[[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]){let r=row+dr,c=cl+dc;while(isValid(r,c)){if(!add(r,c))break;r+=dr;c+=dc}}for(const[dr,dc]of[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]])add(row+dr,cl+dc)}else if(t==='K'){for(const[dr,dc]of[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]])add(row+dr,cl+dc);if(!skipCast){const baseRow=col==='w'?7:0;const kingIdx=baseRow*8+4;const kSide=col==='w'?'wK':'bK';const qSide=col==='w'?'wQ':'bQ';if(index===kingIdx&&!isKingInCheck(col,tb)){if(castlingRights[kSide]&&!tb[baseRow*8+5]&&!tb[baseRow*8+6]&&tb[baseRow*8+7]===col+'R'&&!isSquareAttacked(baseRow*8+5,col,tb)&&!isSquareAttacked(baseRow*8+6,col,tb))m.push(baseRow*8+6);if(castlingRights[qSide]&&!tb[baseRow*8+3]&&!tb[baseRow*8+2]&&!tb[baseRow*8+1]&&tb[baseRow*8+0]===col+'R'&&!isSquareAttacked(baseRow*8+3,col,tb)&&!isSquareAttacked(baseRow*8+2,col,tb))m.push(baseRow*8+2)}}}else if(t==='CKING'){for(const[dr,dc]of[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]])add(row+dr,cl+dc)}return m}
 function getValidMoves(index){const rm=getRawMoves(index),vm=[],p=board[index];if(!p)return[];const col=p[0];for(const mv of rm){const tb=[...board];tb[mv]=p;tb[index]=null;if((p==='wP'||p==='wCPAWN')&&Math.floor(mv/8)===0)tb[mv]='wQ';if((p==='bP'||p==='bCPAWN')&&Math.floor(mv/8)===7)tb[mv]='bQ';if(p.slice(1)==='K'&&Math.abs(mv%8-index%8)===2){const br=Math.floor(index/8);if(mv%8===6){tb[br*8+5]=tb[br*8+7];tb[br*8+7]=null}else if(mv%8===2){tb[br*8+3]=tb[br*8+0];tb[br*8+0]=null}}if(!isKingInCheck(col,tb))vm.push(mv)}return vm}
 function boardToFEN(){let fen='';for(let r=0;r<8;r++){let empty=0;for(let c=0;c<8;c++){const idx=r*8+c;const p=board[idx];if(!p){empty++}else{if(empty>0){fen+=empty;empty=0}const piece=p.slice(1);const color=p[0];let ch=piece==='P'?'P':piece==='N'?'N':piece==='B'?'B':piece==='R'?'R':piece==='Q'?'Q':'K';if(color==='b')ch=ch.toLowerCase();fen+=ch}}if(empty>0)fen+=empty;if(r<7)fen+='/'}fen+=' '+(currentTurn==='w'?'w':'b')+' ';fen+=castlingRights.wK?'K':'';fen+=castlingRights.wQ?'Q':'';fen+=castlingRights.bK?'k':'';fen+=castlingRights.bQ?'q':'';if(!castlingRights.wK&&!castlingRights.wQ&&!castlingRights.bK&&!castlingRights.bQ)fen+='-';fen+=' '+(enPassantTarget!=null?squareName(enPassantTarget):'-')+' 0 1';return fen}
-function engineFen(){let fen='';for(let r=0;r<8;r++){let empty=0;for(let c=0;c<8;c++){const p=board[r*8+c];if(!p){empty++;continue}if(empty>0){fen+=empty;empty=0}const color=p[0],pc=p.slice(1);let ch;if(pc==='P'||pc==='CPAWN')ch=(r===0||r===7)?'Q':'P';else if(pc==='N'||pc==='CKNIGHT')ch='N';else if(pc==='B'||pc==='CBISHOP')ch='B';else if(pc==='R'||pc==='CROOK')ch='R';else if(pc==='Q'||pc==='CQUEEN')ch='Q';else if(pc==='K')ch='K';else ch='Q';if(color==='b')ch=ch.toLowerCase();fen+=ch}if(empty>0)fen+=empty;if(r<7)fen+='/'}fen+=' '+(currentTurn==='w'?'w':'b')+' - '+(enPassantTarget!=null?squareName(enPassantTarget):'-')+' 0 1';return fen}
+function engineFen(tb,turn,ep){tb=tb||board;turn=turn||currentTurn;ep=(ep===undefined)?enPassantTarget:ep;let fen='';for(let r=0;r<8;r++){let empty=0;for(let c=0;c<8;c++){const p=tb[r*8+c];if(!p){empty++;continue}if(empty>0){fen+=empty;empty=0}const color=p[0],pc=p.slice(1);let ch;if(pc==='P'||pc==='CPAWN')ch=(r===0||r===7)?'Q':'P';else if(pc==='N'||pc==='CKNIGHT')ch='N';else if(pc==='B'||pc==='CBISHOP')ch='B';else if(pc==='R'||pc==='CROOK')ch='R';else if(pc==='Q'||pc==='CQUEEN')ch='Q';else if(pc==='K')ch='K';else ch='Q';if(color==='b')ch=ch.toLowerCase();fen+=ch}if(empty>0)fen+=empty;if(r<7)fen+='/'}fen+=' '+(turn==='w'?'w':'b')+' - '+(ep!=null?squareName(ep):'-')+' 0 1';return fen}
 function initStockfish(){if(!stockfishWorker){try{stockfishWorker=new Worker('stockfish-19-lite-single.js')}catch(e){stockfishWorker=new Worker(new URL('stockfish-19-lite-single.js',location.href))}stockfishWorker.postMessage('uci')}}
 function initHintEngine(){if(!hintWorker){try{hintWorker=new Worker('stockfish-19-lite-single.js')}catch(e){hintWorker=new Worker(new URL('stockfish-19-lite-single.js',location.href))}hintWorker.postMessage('uci')}}
 function evaluateBoard(tb){let s=0;for(let i=0;i<64;i++){if(tb[i]){const v=pieceValue[tb[i].slice(1)]||0;if(tb[i][0]==='w')s+=v;else s-=v}}return s}
@@ -522,19 +522,23 @@ function unsafePieces(tb,color,capturedVal){
   }
   return res;
 }
-function isRealSacrificeMove(from,to){
-  const piece=board[from];if(!piece)return false;
-  const pt=piece.slice(1);if(pt==='P'||pt==='CPAWN'||pt==='K')return false;
-  const movedVal=pieceValue[pt]||0;if(movedVal<3)return false;
+function realSacrificeInfo(from,to){
+  const piece=board[from];if(!piece)return null;
+  const pt=piece.slice(1);if(pt==='P'||pt==='CPAWN'||pt==='K')return null;
+  const movedVal=pieceValue[pt]||0;if(movedVal<3)return null;
   const captured=board[to];const capturedVal=captured?(pieceValue[captured.slice(1)]||0):0;
   const tb=board.slice();tb[to]=piece;tb[from]=null;
   const opp=currentTurn==='w'?'b':'w';
   const attacked=sqAttackedBy(tb,to,opp);
-  if(!attacked)return false;
-  const defended=defendersList(tb,to,currentTurn).length>0;
-  const apparent=movedVal>capturedVal&&attacked;
-  const quiet=!captured&&attacked&&!defended;
-  return apparent||quiet;
+  if(!attacked)return null;
+  const defendersAfter=defendersList(tb,to,currentTurn).length>0;
+  const apparent=movedVal>capturedVal;
+  const quiet=!captured&&!defendersAfter;
+  if(!(apparent||quiet))return null;
+  return {tb,to,movedVal,capturedVal,piece};
+}
+function isRealSacrificeMove(from,to){
+  return !!realSacrificeInfo(from,to);
 }
 function preservesActiveSacrifice(from,to){
   const piece=board[from];if(!piece)return false;
@@ -547,24 +551,18 @@ function preservesActiveSacrifice(from,to){
   return curUnsafe.some(p=>p.val>=3);
 }
 function brilliantCheck(from,to,v,bestVal){
-  if(v<0)return false;
-  if(v<bestVal-60)return false;
-  if(bestVal>=700)return false;
-  if(isKingInCheck(currentTurn,board))return false;
+  if(v<Math.max(-60,bestVal-80))return false;
   const piece=board[from];if(!piece)return false;
-  const pt=piece.slice(1);
-  const direct=(pt!=='P'&&pt!=='CPAWN'&&pt!=='K')&&isRealSacrificeMove(from,to);
-  const followup=preservesActiveSacrifice(from,to);
-  if(!direct&&!followup)return false;
-  const capturedVal=board[to]?(pieceValue[board[to].slice(1)]||0):0;
+  let seeSac=false;
+  try{seeSac=sacMaterialGain(from,to)>=2}catch(e){seeSac=false}
+  if(seeSac)return true;
   const tb=board.slice();tb[to]=piece;tb[from]=null;
-  const opp=currentTurn==='w'?'b':'w';
-  const curUnsafe=unsafePieces(tb,currentTurn,capturedVal);
-  if(!curUnsafe.length)return false;
-  const givesCheck=isKingInCheck(opp,tb);
-  const prevUnsafe=unsafePieces(board,currentTurn,0);
-  if(!givesCheck&&curUnsafe.length<prevUnsafe.length)return false;
-  return true;
+  const mv=pieceValue[piece.slice(1)]||0;
+  let movedUnsafe=false;
+  try{movedUnsafe=!isPieceSafe(tb,to,currentTurn,mv)}catch(e){}
+  if(movedUnsafe){try{if(isRealSacrificeMove(from,to))return true}catch(e){}}
+  try{if(preservesActiveSacrifice(from,to))return true}catch(e){}
+  return false;
 }
 function runHints(fen){
   if(!hintsOn)return;
@@ -572,7 +570,7 @@ function runHints(fen){
   try{if(!worker){initHintEngine();worker=hintWorker}}catch(e){}
   if(!worker)return;
   const token=++hintToken;
-  let done=false,phase=1,bestScore=null,bestDepth=0,pendingBest='',pendingCands=[],candScores={};
+  let done=false,phase=1,bestScore=null,bestDepth=0,pendingBest='',pendingCands=[],pendingDeep=[],candScores={},candIdx=0,pendingCand=null,candCurScore=null,candBestDepth=0;
   const parseMv=(s)=>{if(!s||s.length<4)return null;const fc='abcdefgh'.indexOf(s[0]),fr=8-parseInt(s[1]),tc='abcdefgh'.indexOf(s[2]),tr=8-parseInt(s[3]);if(fc<0||tc<0||tr<0||tr>7||fr<0||fr>7)return null;return {from:fr*8+fc,to:tr*8+tc}};
   const mvVal=(s)=>s.scoreType==='mate'?(s.score>0?100000-s.score:-100000-Math.abs(s.score)):s.score;
   const cleanup=()=>{try{worker.removeEventListener('message',onMsg)}catch(e){}};
@@ -601,6 +599,38 @@ function runHints(fen){
     drawFinal(bestMv,brill);
     nextPoll();
   };
+  const curBestVal=()=>bestScore?mvVal(bestScore):0;
+  const evalCandidate=(c,depth)=>{
+    pendingCand=c;candCurScore=null;candBestDepth=0;
+    const tb=board.slice();
+    const piece=tb[c.from];if(!piece)return false;
+    tb[c.to]=piece;tb[c.from]=null;
+    const opp=currentTurn==='w'?'b':'w';
+    let f2='';
+    try{f2=engineFen(tb,opp,null)}catch(e){f2=engineFen(tb,opp)}
+    try{
+      worker.postMessage('setoption name MultiPV value 1');
+      worker.postMessage('position fen '+f2);
+      worker.postMessage('go depth '+depth);
+      return true;
+    }catch(e){return false}
+  };
+  const evalNextCand=()=>{
+    if(done)return;
+    const arr=phase===2?pendingCands:pendingDeep;
+    if(candIdx>=arr.length){
+      if(phase===2){
+        const bv=curBestVal();
+        const pass=pendingCands.filter(c=>{const s=candScores[c.uci];if(!s)return false;const v=mvVal(s);return v>=bv-300});
+        if(!pass.length){finalize(pendingBest,pendingCands);return}
+        pendingDeep=pass;candIdx=0;phase=3;evalNextCand();return;
+      }
+      finalize(pendingBest,pendingCands);return;
+    }
+    const c=arr[candIdx++];
+    const depth=phase===2?6:10;
+    if(!evalCandidate(c,depth))evalNextCand();
+  };
   const startPhase2=(bestMv)=>{
     const cands=[];
     if(!gameOver){
@@ -612,10 +642,13 @@ function runHints(fen){
           if(t==='K'&&Math.abs((j%8)-(i%8))===2)continue;
           if((t==='P'||t==='CPAWN')&&(Math.floor(j/8)===0||Math.floor(j/8)===7))continue;
           let cand=false;
-          try{
-            if(t==='P'||t==='CPAWN')cand=preservesActiveSacrifice(i,j);
-            else if(t!=='K')cand=isRealSacrificeMove(i,j);
-          }catch(err){cand=false}
+          try{if(sacMaterialGain(i,j)>=2)cand=true}catch(err){}
+          if(!cand){
+            try{
+              if(t==='P'||t==='CPAWN')cand=preservesActiveSacrifice(i,j);
+              else if(t!=='K')cand=isRealSacrificeMove(i,j);
+            }catch(err){cand=false}
+          }
           if(cand){
             const u='abcdefgh'[i%8]+(8-Math.floor(i/8))+'abcdefgh'[j%8]+(8-Math.floor(j/8));
             if(!cands.some(c=>c.uci===u))cands.push({from:i,to:j,uci:u});
@@ -623,15 +656,10 @@ function runHints(fen){
         }
       }
     }
-    if(!cands.length){finalize(bestMv,cands);return}
     pendingBest=bestMv;pendingCands=cands;candScores={};
-    phase=2;
-    try{
-      const n=Math.min(cands.length,12);
-      worker.postMessage('setoption name MultiPV value '+n);
-      worker.postMessage('position fen '+fen);
-      worker.postMessage('go depth 10 searchmoves '+cands.slice(0,n).map(c=>c.uci).join(' '));
-    }catch(e){finalize(bestMv,cands)}
+    if(!cands.length){finalize(bestMv,cands);return}
+    phase=2;candIdx=0;
+    evalNextCand();
   };
   const onMsg=(e)=>{
     if(token!==hintToken)return;
@@ -645,13 +673,21 @@ function runHints(fen){
           const depv=dep?+dep[1]:0;
           if(depv>=bestDepth){bestDepth=depv;bestScore=st}
         }
-      }else if(pv){candScores[pv[1]]=st}
+      }else if(!mp||+mp[1]===1){
+        const depv=dep?+dep[1]:0;
+        if(depv>=candBestDepth){candBestDepth=depv;candCurScore=st}
+      }
     }else if(d.indexOf('bestmove')===0){
       const bm=(d.split(' ')[1]||'');
       if(phase===1){
         if(!bm||bm==='(none)'){done=true;cleanup();clearHintArrows();return}
         startPhase2(bm);
-      }else{finalize(pendingBest,pendingCands)}
+      }else{
+        if(pendingCand&&candCurScore){
+          candScores[pendingCand.uci]={scoreType:candCurScore.scoreType,score:-candCurScore.score};
+        }
+        evalNextCand();
+      }
     }
   };
   try{worker.addEventListener('message',onMsg)}catch(e){}
@@ -660,7 +696,7 @@ function runHints(fen){
     worker.postMessage('position fen '+fen);
     worker.postMessage('go depth 12');
   }catch(e){done=true;cleanup();return}
-  setTimeout(()=>{if(!done){done=true;cleanup();nextPoll()}},30000);
+  setTimeout(()=>{if(!done){done=true;cleanup();nextPoll()}},60000);
 }
 function sendChat(){if(!db)return;const inp=document.getElementById('chatInput');const text=inp.value.trim();if(!text)return;db.ref('rooms/default/chat').push({text:text,role:isHost?'host':'guest',hostColor:myColor,time:Date.now()});inp.value=''}
 document.getElementById('chatSend').onclick=sendChat;
