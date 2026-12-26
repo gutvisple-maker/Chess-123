@@ -329,8 +329,13 @@ function render(){
   let ci=-1;
   try{const kingIdx=findKing(currentTurn,board);if(kingIdx!==-1&&isKingInCheck(currentTurn,board))ci=kingIdx}catch(e){ci=-1}
   const lmFrom=lastMove?lastMove.from:-1,lmTo=lastMove?lastMove.to:-1;
-  const lmKey=lastMove?(lastMove.from+'-'+lastMove.to):'';
-  if(lmKey!==qualityMoveKey){qualityMoveKey=lmKey;lastMoveQuality=null}
+  const curFen=boardToFEN();
+  if(curFen!==renderPrev.fen){
+    if(lastMove&&lmFrom>=0&&renderPrev.fen&&renderPrev.board){
+      moveTransition={from:lmFrom,to:lmTo,prevFen:renderPrev.fen,prevBoard:renderPrev.board,prevTurn:renderPrev.turn,beforeVal:(evalByFen[renderPrev.fen]!=null?evalByFen[renderPrev.fen]:null)};
+    }else{moveTransition=null}
+    lastMoveQuality=null;
+  }else if(!lastMove||lmFrom<0){moveTransition=null;lastMoveQuality=null}
   for(let i=0;i<64;i++){
     const sq=document.createElement('div');
     const r=Math.floor(i/8),c=i%8;
@@ -359,6 +364,7 @@ function render(){
     boardEl.appendChild(sq);
   }
   try{updateCaptured()}catch(e){}
+  try{renderPrev={fen:curFen,board:board.slice(),turn:currentTurn}}catch(e){}
   try{scheduleHints()}catch(e){}
 }
 const startCounts={P:8,N:2,B:2,R:2,Q:1,K:1};
@@ -439,7 +445,7 @@ function connectToRoom(){
 }
 function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 let hintTimer=null,hintFen='',hintToken=0,lastHints=[],hintLastKey='';
-let evalByColor={w:null,b:null},lastMoveQuality=null,qualityMoveKey='';
+let evalByFen={},lastMoveQuality=null,renderPrev={fen:'',board:null,turn:'w'},moveTransition=null;
 function clearHintArrows(){lastHints=[];hintLastKey='';const g=document.getElementById('hintArrows');if(g)g.innerHTML=''}
 function scheduleHints(force){
   if(!hintsOn||!isHost||gameOver||botThinking||botColors[currentTurn]){clearTimeout(hintTimer);hintFen='';hintToken++;try{if(hintWorker)hintWorker.postMessage('stop')}catch(e){}clearHintArrows();return}
@@ -573,28 +579,27 @@ function brilliantCheck(from,to,v,bestVal){
   return false;
 }
 function updateMoveQuality(curVal){
-  const curSide=currentTurn;
-  evalByColor[curSide]=curVal;
+  const curFen=boardToFEN();
+  evalByFen[curFen]=curVal;
   let q=null;
-  if(lastMove){
-    const mover=curSide==='w'?'b':'w';
-    const before=evalByColor[mover];
+  if(moveTransition&&moveTransition.prevBoard&&moveTransition.prevFen!==curFen){
+    const before=(moveTransition.beforeVal!=null)?moveTransition.beforeVal:evalByFen[moveTransition.prevFen];
     if(before!=null){
-      const after=-curVal;
-      const wc=(cp)=>{cp=Math.max(-1000,Math.min(1000,cp));return 50+50*(2/(1+Math.exp(-0.00368208*cp))-1)};
-      if(before-after>=300||wc(before)-wc(after)>20)q='blunder';
+      const afterVal=-curVal;
+      let isBrill=false;
+      try{
+        const sb=board,st=currentTurn;
+        board=moveTransition.prevBoard;currentTurn=moveTransition.prevTurn;
+        try{isBrill=brilliantCheck(moveTransition.from,moveTransition.to,afterVal,before)}
+        finally{board=sb;currentTurn=st}
+      }catch(e){isBrill=false}
+      if(isBrill)q='brilliant';
       else{
-        const p=board[lastMove.to];
-        if(p&&p[0]===mover){
-          const pv=pieceValue[p.slice(1)]||0;
-          let attacked=false;try{attacked=sqAttackedBy(board,lastMove.to,mover==='w'?'b':'w')}catch(e){}
-          if(attacked&&pv>=3&&after>=Math.max(-60,before-80))q='brilliant';
-        }
+        const wc=(cp)=>{cp=Math.max(-1000,Math.min(1000,cp));return 50+50*(2/(1+Math.exp(-0.00368208*cp))-1)};
+        if(before-afterVal>=300||wc(before)-wc(afterVal)>20)q='blunder';
       }
     }
   }
-  const key=lastMove?(lastMove.from+'-'+lastMove.to):'';
-  qualityMoveKey=key;
   if(q!==lastMoveQuality){lastMoveQuality=q;return true}
   return false;
 }
