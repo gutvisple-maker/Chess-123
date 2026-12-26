@@ -24,6 +24,10 @@ body{font-family:sans-serif;background:#1a1a1a;color:#eee;margin:0;padding:0;dis
 .square.last-from.dark::before{background:rgba(200,200,50,0.4)}
 .square.last-to.light::before{background:rgba(255,220,0,0.6)}
 .square.last-to.dark::before{background:rgba(160,160,0,0.6)}
+.square.last-brilliant.light::before{background:rgba(79,195,247,0.6)}
+.square.last-brilliant.dark::before{background:rgba(41,182,246,0.6)}
+.square.last-blunder.light::before{background:rgba(231,76,60,0.55)}
+.square.last-blunder.dark::before{background:rgba(192,57,43,0.6)}
 .light{background:#f0d9b5}.dark{background:#b58863}
 .blocked{background:#222!important;cursor:not-allowed}
 .piece-img{width:90%;height:90%;max-width:90%;max-height:90%;object-fit:contain;pointer-events:none;position:relative;z-index:2}
@@ -325,6 +329,8 @@ function render(){
   let ci=-1;
   try{const kingIdx=findKing(currentTurn,board);if(kingIdx!==-1&&isKingInCheck(currentTurn,board))ci=kingIdx}catch(e){ci=-1}
   const lmFrom=lastMove?lastMove.from:-1,lmTo=lastMove?lastMove.to:-1;
+  const lmKey=lastMove?(lastMove.from+'-'+lastMove.to):'';
+  if(lmKey!==qualityMoveKey){qualityMoveKey=lmKey;lastMoveQuality=null}
   for(let i=0;i<64;i++){
     const sq=document.createElement('div');
     const r=Math.floor(i/8),c=i%8;
@@ -334,6 +340,7 @@ function render(){
     if(i===ci)sq.classList.add('check');
     if(i===lmFrom)sq.classList.add('last-from');
     if(i===lmTo)sq.classList.add('last-to');
+    if((i===lmFrom||i===lmTo)&&lastMoveQuality){sq.classList.add(lastMoveQuality==='brilliant'?'last-brilliant':'last-blunder')}
     if(pm.includes(i)){const d=document.createElement('div');d.className='move-dot'+(board[i]?' capture':'');sq.appendChild(d)}
     try{
       if(board[i]){
@@ -432,13 +439,14 @@ function connectToRoom(){
 }
 function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 let hintTimer=null,hintFen='',hintToken=0,lastHints=[],hintLastKey='';
+let evalByColor={w:null,b:null},lastMoveQuality=null,qualityMoveKey='';
 function clearHintArrows(){lastHints=[];hintLastKey='';const g=document.getElementById('hintArrows');if(g)g.innerHTML=''}
 function scheduleHints(force){
-  if(!hintsOn||!isHost||gameOver||botThinking||botColors[currentTurn]){clearTimeout(hintTimer);hintFen='';hintToken++;clearHintArrows();return}
+  if(!hintsOn||!isHost||gameOver||botThinking||botColors[currentTurn]){clearTimeout(hintTimer);hintFen='';hintToken++;try{if(hintWorker)hintWorker.postMessage('stop')}catch(e){}clearHintArrows();return}
   const fen=boardToFEN();
   if(!force&&fen===hintFen)return;
   clearTimeout(hintTimer);hintToken++;
-  if(fen!==hintFen)clearHintArrows();
+  if(fen!==hintFen){try{if(hintWorker)hintWorker.postMessage('stop')}catch(e){}clearHintArrows()}
   hintFen=fen;
   const ef=engineFen();
   hintTimer=setTimeout(()=>runHints(ef),force?0:300);
@@ -564,6 +572,32 @@ function brilliantCheck(from,to,v,bestVal){
   try{if(preservesActiveSacrifice(from,to))return true}catch(e){}
   return false;
 }
+function updateMoveQuality(curVal){
+  const curSide=currentTurn;
+  evalByColor[curSide]=curVal;
+  let q=null;
+  if(lastMove){
+    const mover=curSide==='w'?'b':'w';
+    const before=evalByColor[mover];
+    if(before!=null){
+      const after=-curVal;
+      const wc=(cp)=>{cp=Math.max(-1000,Math.min(1000,cp));return 50+50*(2/(1+Math.exp(-0.00368208*cp))-1)};
+      if(before-after>=300||wc(before)-wc(after)>20)q='blunder';
+      else{
+        const p=board[lastMove.to];
+        if(p&&p[0]===mover){
+          const pv=pieceValue[p.slice(1)]||0;
+          let attacked=false;try{attacked=sqAttackedBy(board,lastMove.to,mover==='w'?'b':'w')}catch(e){}
+          if(attacked&&pv>=3&&after>=Math.max(-60,before-80))q='brilliant';
+        }
+      }
+    }
+  }
+  const key=lastMove?(lastMove.from+'-'+lastMove.to):'';
+  qualityMoveKey=key;
+  if(q!==lastMoveQuality){lastMoveQuality=q;return true}
+  return false;
+}
 function runHints(fen){
   if(!hintsOn)return;
   let worker=hintWorker;
@@ -596,7 +630,10 @@ function runHints(fen){
       const v=mvVal(s);
       if(brilliantCheck(c.from,c.to,v,bestVal))brill.push(c);
     }
+    let qChanged=false;
+    try{qChanged=updateMoveQuality(bestVal)}catch(e){}
     drawFinal(bestMv,brill);
+    if(qChanged){try{render()}catch(e){}}
     nextPoll();
   };
   const curBestVal=()=>bestScore?mvVal(bestScore):0;
